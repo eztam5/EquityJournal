@@ -1,10 +1,11 @@
 import type { ChecklistQuestion, ChecklistAnswer, SecurityChecklistAnswer } from '../domain/types'
-import type { EditorImage, EditorImageContentType, EditorImageOwnerType, ResearchTopic, ResearchTopicJournalEntry, ResearchTopicNote, ResearchTopicRelations, Security, SecurityDocument, SecurityJournalEntry, SecurityLinkTemplate, SecurityNote, SecurityPrice, SecurityResearchTopic, Tag, TaggedSecurity, Taxonomy, Watchlist } from '../domain/types'
+import type { EditorImage, EditorImageContentType, EditorImageOwnerType, ResearchTopic, ResearchTopicDocument, ResearchTopicJournalEntry, ResearchTopicNote, ResearchTopicRelations, Security, SecurityDocument, SecurityJournalEntry, SecurityLinkTemplate, SecurityNote, SecurityPrice, SecurityResearchTopic, Tag, TaggedSecurity, Taxonomy, Watchlist } from '../domain/types'
 
 export type JournalEntryInput = Pick<SecurityJournalEntry, 'securityId' | 'entryDate' | 'contentHtml'> & { id?: string }
 export type TopicJournalEntryInput = Pick<ResearchTopicJournalEntry, 'topicId' | 'entryDate' | 'contentHtml'> & { id?: string }
 export type SecurityInput = Omit<Security, 'id' | 'alternativeId'> & { alternativeId?: string }
 export type SecurityDocumentInput = Omit<SecurityDocument, 'createdAt' | 'updatedAt'>
+export type ResearchTopicDocumentInput = Omit<ResearchTopicDocument, 'createdAt' | 'updatedAt'>
 export type EditorImageInput = Omit<EditorImage, 'orphanedAt' | 'createdAt' | 'updatedAt'>
 
 export interface EquityRepository {
@@ -49,6 +50,10 @@ export interface EquityRepository {
   addSecurityDocument(input: SecurityDocumentInput): Promise<SecurityDocument>
   updateSecurityDocument(document: Pick<SecurityDocument, 'id' | 'title' | 'source' | 'documentDate'>): Promise<void>
   deleteSecurityDocument(id: string): Promise<void>
+  listResearchTopicDocuments(topicId: string): Promise<ResearchTopicDocument[]>
+  addResearchTopicDocument(input: ResearchTopicDocumentInput): Promise<ResearchTopicDocument>
+  updateResearchTopicDocument(document: Pick<ResearchTopicDocument, 'id' | 'title' | 'source' | 'documentDate'>): Promise<void>
+  deleteResearchTopicDocument(id: string): Promise<void>
   getEditorImage(id: string): Promise<EditorImage | undefined>
   addEditorImage(input: EditorImageInput): Promise<EditorImage>
   listOrphanedEditorImages(before: string): Promise<EditorImage[]>

@@ -1,7 +1,7 @@
 import type { ChecklistQuestion, ChecklistAnswer, SecurityChecklistAnswer } from '../domain/types'
 import Database from '@tauri-apps/plugin-sql'
-import type { EditorImage, EditorImageContentType, ResearchTopic, ResearchTopicJournalEntry, ResearchTopicNote, Security, SecurityDocument, SecurityJournalEntry, SecurityLinkTemplate, SecurityNote, SecurityPrice, SecurityResearchTopic, Tag, TaggedSecurity, Taxonomy, Watchlist } from '../domain/types'
-import { cleanJournalDate, cleanOptionalDate, cleanRequired, cleanSecurityLinkTemplate, extractEditorImageIds, type EditorImageInput, type EditorImageReferenceScope, type EquityRepository, type JournalEntryInput, type SecurityDocumentInput, type SecurityInput, type TopicJournalEntryInput, uuid } from './repository'
+import type { EditorImage, EditorImageContentType, ResearchTopic, ResearchTopicDocument, ResearchTopicJournalEntry, ResearchTopicNote, Security, SecurityDocument, SecurityJournalEntry, SecurityLinkTemplate, SecurityNote, SecurityPrice, SecurityResearchTopic, Tag, TaggedSecurity, Taxonomy, Watchlist } from '../domain/types'
+import { cleanJournalDate, cleanOptionalDate, cleanRequired, cleanSecurityLinkTemplate, extractEditorImageIds, type EditorImageInput, type EditorImageReferenceScope, type EquityRepository, type JournalEntryInput, type ResearchTopicDocumentInput, type SecurityDocumentInput, type SecurityInput, type TopicJournalEntryInput, uuid } from './repository'
 
 type DbRow = Record<string, string | number | null>
 const mapSecurity = (row: DbRow): Security => ({ id:String(row.id),name:String(row.name),symbol:String(row.symbol),alternativeId:String(row.alternative_id ?? ''),currency:String(row.currency) })
@@ -223,6 +223,26 @@ export class TauriRepository implements EquityRepository {
     await this.db.execute('UPDATE security_documents SET title=$1,source=$2,document_date=$3,updated_at=$4 WHERE id=$5',[cleanRequired(document.title,'a document title'),document.source.trim(),cleanOptionalDate(document.documentDate),new Date().toISOString(),document.id])
   }
   async deleteSecurityDocument(id:string) { await this.db.execute('DELETE FROM security_documents WHERE id=$1',[id]) }
+  async listResearchTopicDocuments(topicId: string): Promise<ResearchTopicDocument[]> {
+    const rows = await this.db.select<DbRow[]>('SELECT id,topic_id,title,original_filename,storage_path,source,document_date,mime_type,file_size,sha256,created_at,updated_at FROM research_topic_documents WHERE topic_id=$1 ORDER BY CASE WHEN document_date=\'\' THEN 1 ELSE 0 END,document_date DESC,created_at DESC', [topicId])
+    return rows.map((row) => ({ id: String(row.id), topicId: String(row.topic_id), title: String(row.title), originalFilename: String(row.original_filename), storagePath: String(row.storage_path), source: String(row.source), documentDate: String(row.document_date), mimeType: String(row.mime_type), fileSize: Number(row.file_size), sha256: String(row.sha256), createdAt: String(row.created_at), updatedAt: String(row.updated_at) }))
+  }
+  async addResearchTopicDocument(input: ResearchTopicDocumentInput): Promise<ResearchTopicDocument> {
+    const now = new Date().toISOString()
+    const result = { ...input, title: cleanRequired(input.title, 'a document title'), source: input.source.trim(), documentDate: cleanOptionalDate(input.documentDate), createdAt: now, updatedAt: now }
+    try {
+      await this.db.execute('INSERT INTO research_topic_documents (id,topic_id,title,original_filename,storage_path,source,document_date,mime_type,file_size,sha256,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)', [result.id,result.topicId,result.title,result.originalFilename,result.storagePath,result.source,result.documentDate,result.mimeType,result.fileSize,result.sha256,result.createdAt,result.updatedAt])
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : String(reason)
+      if (message.includes('research_topic_documents.topic_id, research_topic_documents.sha256')) throw new Error('This PDF is already attached to this research topic.')
+      throw reason
+    }
+    return result
+  }
+  async updateResearchTopicDocument(document: Pick<ResearchTopicDocument, 'id' | 'title' | 'source' | 'documentDate'>) {
+    await this.db.execute('UPDATE research_topic_documents SET title=$1,source=$2,document_date=$3,updated_at=$4 WHERE id=$5', [cleanRequired(document.title, 'a document title'), document.source.trim(), cleanOptionalDate(document.documentDate), new Date().toISOString(), document.id])
+  }
+  async deleteResearchTopicDocument(id: string) { await this.db.execute('DELETE FROM research_topic_documents WHERE id=$1', [id]) }
   async getEditorImage(id:string) { const rows=await this.db.select<DbRow[]>('SELECT id,owner_type,owner_id,original_filename,storage_path,mime_type,file_size,sha256,orphaned_at,created_at,updated_at FROM editor_images WHERE id=$1',[id]);return rows[0]?mapEditorImage(rows[0]):undefined }
   async addEditorImage(input:EditorImageInput) { const now=new Date().toISOString(),result:EditorImage={...input,orphanedAt:now,createdAt:now,updatedAt:now};await this.db.execute('INSERT INTO editor_images (id,owner_type,owner_id,original_filename,storage_path,mime_type,file_size,sha256,orphaned_at,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',[result.id,result.ownerType,result.ownerId,result.originalFilename,result.storagePath,result.mimeType,result.fileSize,result.sha256,result.orphanedAt,result.createdAt,result.updatedAt]);return result }
   async listOrphanedEditorImages(before:string) { const rows=await this.db.select<DbRow[]>('SELECT id,owner_type,owner_id,original_filename,storage_path,mime_type,file_size,sha256,orphaned_at,created_at,updated_at FROM editor_images WHERE orphaned_at IS NOT NULL AND orphaned_at<$1 ORDER BY orphaned_at',[before]);return rows.map(mapEditorImage) }

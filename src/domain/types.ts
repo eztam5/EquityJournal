@@ -88,6 +88,10 @@ export interface SecurityDocument {
   updatedAt: string
 }
 
+export interface ResearchTopicDocument extends Omit<SecurityDocument, 'securityId'> {
+  topicId: string
+}
+
 export type EditorImageOwnerType = 'security' | 'topic'
 export type EditorImageContentType = 'security-note' | 'security-journal' | 'topic-note' | 'topic-journal'
 

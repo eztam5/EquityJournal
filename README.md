@@ -60,6 +60,7 @@ git push origin v0.0.2
 - Five recently viewed securities
 - Dark, light, and system themes with persistence and a native macOS View menu
 - Per-security rich-text notes with autosave
+- PDF attachments for securities and research topics, with shared search and metadata editing
 - Locally cached Yahoo Finance price history with selectable chart ranges
 - Paragraph, Heading 1, and Heading 2
 - Bold, italic, underline, strikethrough, text color, and highlight color
@@ -72,7 +73,6 @@ The new schema intentionally retains the Qt application's table and column names
 
 
 # Roadmap
-- Add upload functionality for documents to the research topics view the same way, as we have done it already for securities
 - Use the same > tree symbol with colored circle also in the taxonomy editor
 - Add  company logos (optionally replacing the chart symbol)
 
@@ -85,7 +85,6 @@ The new schema intentionally retains the Qt application's table and column names
 - Search bar for any text editor
 
 - Documents
-    - Attach documents to research topics too
     - Link from a note to a particular document
     - Full-text PDF search
     - Extract report text for summarization or AI-assisted research

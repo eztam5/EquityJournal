@@ -1,6 +1,6 @@
 import type { ChecklistQuestion, ChecklistAnswer, SecurityChecklistAnswer } from '../domain/types'
-import type { EditorImage, EditorImageContentType, ResearchTopic, ResearchTopicJournalEntry, ResearchTopicNote, Security, SecurityDocument, SecurityJournalEntry, SecurityLinkTemplate, SecurityNote, SecurityPrice, SecurityResearchTopic, Tag, Taxonomy, Watchlist } from '../domain/types'
-import { cleanJournalDate, cleanOptionalDate, cleanRequired, cleanSecurityLinkTemplate, extractEditorImageIds, type EditorImageInput, type EditorImageReferenceScope, type EquityRepository, type JournalEntryInput, type SecurityDocumentInput, type SecurityInput, type TopicJournalEntryInput, uuid } from './repository'
+import type { EditorImage, EditorImageContentType, ResearchTopic, ResearchTopicDocument, ResearchTopicJournalEntry, ResearchTopicNote, Security, SecurityDocument, SecurityJournalEntry, SecurityLinkTemplate, SecurityNote, SecurityPrice, SecurityResearchTopic, Tag, Taxonomy, Watchlist } from '../domain/types'
+import { cleanJournalDate, cleanOptionalDate, cleanRequired, cleanSecurityLinkTemplate, extractEditorImageIds, type EditorImageInput, type EditorImageReferenceScope, type EquityRepository, type JournalEntryInput, type ResearchTopicDocumentInput, type SecurityDocumentInput, type SecurityInput, type TopicJournalEntryInput, uuid } from './repository'
 
 interface LocalData {
   checklistQuestions: ChecklistQuestion[]
@@ -15,6 +15,7 @@ interface LocalData {
   notes: SecurityNote[]
   journalEntries: SecurityJournalEntry[]
   securityDocuments: SecurityDocument[]
+  researchTopicDocuments: ResearchTopicDocument[]
   editorImages: EditorImage[]
   editorImageReferences: Array<{ imageId: string; contentType: EditorImageContentType; contentId: string }>
   securityLinkTemplates: SecurityLinkTemplate[]
@@ -27,7 +28,7 @@ interface LocalData {
 
 const STORAGE_KEY = 'equity-journal.development-database.v1'
 const emptyData = (): LocalData => ({
-  checklistQuestions: [], checklistAnswers: [], securities: [], securityPrices: [], watchlists: [], watchlistSecurities: [], taxonomies: [], tags: [], securityTags: [], notes: [], journalEntries: [], securityDocuments: [], editorImages: [], editorImageReferences: [], securityLinkTemplates: [], researchTopics: [], researchTopicNotes: [], researchTopicJournalEntries: [], researchTopicSecurities: [], researchTopicTags: [],
+  checklistQuestions: [], checklistAnswers: [], securities: [], securityPrices: [], watchlists: [], watchlistSecurities: [], taxonomies: [], tags: [], securityTags: [], notes: [], journalEntries: [], securityDocuments: [], researchTopicDocuments: [], editorImages: [], editorImageReferences: [], securityLinkTemplates: [], researchTopics: [], researchTopicNotes: [], researchTopicJournalEntries: [], researchTopicSecurities: [], researchTopicTags: [],
 })
 
 export class LocalRepository implements EquityRepository {
@@ -267,6 +268,28 @@ export class LocalRepository implements EquityRepository {
     Object.assign(document,{title:cleanRequired(input.title,'a document title'),source:input.source.trim(),documentDate:cleanOptionalDate(input.documentDate),updatedAt:new Date().toISOString()});this.persist()
   }
   async deleteSecurityDocument(id:string) { this.data.securityDocuments=this.data.securityDocuments.filter((document)=>document.id!==id);this.persist() }
+  async listResearchTopicDocuments(topicId: string) {
+    return this.data.researchTopicDocuments.filter((document) => document.topicId === topicId).toSorted((left, right) => (left.documentDate ? 0 : 1) - (right.documentDate ? 0 : 1) || right.documentDate.localeCompare(left.documentDate) || right.createdAt.localeCompare(left.createdAt))
+  }
+  async addResearchTopicDocument(input: ResearchTopicDocumentInput): Promise<ResearchTopicDocument> {
+    if (!this.data.researchTopics.some((topic) => topic.id === input.topicId)) throw new Error('The selected research topic no longer exists.')
+    if (this.data.researchTopicDocuments.some((document) => document.topicId === input.topicId && document.sha256 === input.sha256)) throw new Error('This PDF is already attached to this research topic.')
+    const now = new Date().toISOString()
+    const result = { ...input, title: cleanRequired(input.title, 'a document title'), source: input.source.trim(), documentDate: cleanOptionalDate(input.documentDate), createdAt: now, updatedAt: now }
+    this.data.researchTopicDocuments.push(result)
+    this.persist()
+    return result
+  }
+  async updateResearchTopicDocument(input: Pick<ResearchTopicDocument, 'id' | 'title' | 'source' | 'documentDate'>) {
+    const document = this.data.researchTopicDocuments.find((item) => item.id === input.id)
+    if (!document) throw new Error('The selected document no longer exists.')
+    Object.assign(document, { title: cleanRequired(input.title, 'a document title'), source: input.source.trim(), documentDate: cleanOptionalDate(input.documentDate), updatedAt: new Date().toISOString() })
+    this.persist()
+  }
+  async deleteResearchTopicDocument(id: string) {
+    this.data.researchTopicDocuments = this.data.researchTopicDocuments.filter((document) => document.id !== id)
+    this.persist()
+  }
   async getEditorImage(id:string) { return this.data.editorImages.find((image)=>image.id===id) }
   async addEditorImage(input:EditorImageInput) { const now=new Date().toISOString(),result:EditorImage={...input,orphanedAt:now,createdAt:now,updatedAt:now};this.data.editorImages.push(result);this.persist();return result }
   async listOrphanedEditorImages(before:string) { return this.data.editorImages.filter((image)=>Boolean(image.orphanedAt&&image.orphanedAt<before)) }
@@ -308,6 +331,7 @@ export class LocalRepository implements EquityRepository {
     topic.title=title;this.touchTopic(topic.id);this.persist()
   }
   async deleteResearchTopic(id:string) {
+    this.data.researchTopicDocuments=this.data.researchTopicDocuments.filter((document)=>document.topicId!==id)
     this.data.researchTopics=this.data.researchTopics.filter((item)=>item.id!==id)
     this.data.researchTopicNotes=this.data.researchTopicNotes.filter((item)=>item.topicId!==id)
     this.data.researchTopicJournalEntries=this.data.researchTopicJournalEntries.filter((item)=>item.topicId!==id)

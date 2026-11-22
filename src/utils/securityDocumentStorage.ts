@@ -1,4 +1,4 @@
-import type { SecurityDocumentInput } from '../data/repository'
+import type { ResearchTopicDocumentInput, SecurityDocumentInput } from '../data/repository'
 
 export type PdfImportSource={kind:'path';path:string}|{kind:'file';file:File}
 
@@ -46,19 +46,29 @@ export async function pickPdfSources():Promise<PdfImportSource[]> {
   return new Promise((resolve)=>{const input=document.createElement('input');input.type='file';input.accept='application/pdf,.pdf';input.multiple=true;input.onchange=()=>resolve([...input.files??[]].map((file)=>({kind:'file' as const,file})));input.oncancel=()=>resolve([]);input.click()})
 }
 
-export async function storeSecurityDocument(securityId:string,source:PdfImportSource):Promise<SecurityDocumentInput> {
+async function storePdfDocument(ownerType:'security'|'topic',ownerId:string,source:PdfImportSource):Promise<Omit<SecurityDocumentInput,'securityId'>> {
   const{filename,bytes}=await readSource(source)
   if(!isPdfFilename(filename)||!isPdfBytes(bytes))throw new Error(`“${filename}” is not a valid PDF document.`)
-  const id=crypto.randomUUID(),storagePath=`${ATTACHMENTS_DIRECTORY}/${securityId}/${id}.pdf`,digest=await sha256(bytes)
+  const id=crypto.randomUUID(),storagePath=`${ownerType==='security'?ATTACHMENTS_DIRECTORY:'topics'}/${ownerId}/${id}.pdf`,digest=await sha256(bytes)
   if('__TAURI_INTERNALS__' in window){
     if(source.kind!=='path')throw new Error('The selected PDF does not have a native file path.')
     const{invoke}=await import('@tauri-apps/api/core')
-    const managedPath=await invoke<string>('import_security_document',{securityId,documentId:id,sourcePath:source.path})
-    return{id,securityId,title:titleFromFilename(filename),originalFilename:filename,storagePath:managedPath,source:'',documentDate:'',mimeType:'application/pdf',fileSize:bytes.byteLength,sha256:digest}
+    const managedPath=ownerType==='security'
+      ?await invoke<string>('import_security_document',{securityId:ownerId,documentId:id,sourcePath:source.path})
+      :await invoke<string>('import_research_topic_document',{topicId:ownerId,documentId:id,sourcePath:source.path})
+    return{id,title:titleFromFilename(filename),originalFilename:filename,storagePath:managedPath,source:'',documentDate:'',mimeType:'application/pdf',fileSize:bytes.byteLength,sha256:digest}
   }else{
     await browserFileOperation('readwrite',(store)=>store.put(new Blob([bytes],{type:'application/pdf'}),storagePath))
   }
-  return{id,securityId,title:titleFromFilename(filename),originalFilename:filename,storagePath,source:'',documentDate:'',mimeType:'application/pdf',fileSize:bytes.byteLength,sha256:digest}
+  return{id,title:titleFromFilename(filename),originalFilename:filename,storagePath,source:'',documentDate:'',mimeType:'application/pdf',fileSize:bytes.byteLength,sha256:digest}
+}
+
+export async function storeSecurityDocument(securityId:string,source:PdfImportSource):Promise<SecurityDocumentInput> {
+  return{...await storePdfDocument('security',securityId,source),securityId}
+}
+
+export async function storeResearchTopicDocument(topicId:string,source:PdfImportSource):Promise<ResearchTopicDocumentInput> {
+  return{...await storePdfDocument('topic',topicId,source),topicId}
 }
 
 export async function openSecurityDocument(storagePath:string) {

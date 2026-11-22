@@ -327,20 +327,29 @@ fn change_document_storage_path(app: tauri::AppHandle, new_path: String) -> Resu
     Ok(())
 }
 
-#[tauri::command]
-fn import_security_document(app: tauri::AppHandle, security_id: String, document_id: String, source_path: String) -> Result<String, String> {
-    safe_path_part(&security_id, "security identifier")?;
-    safe_path_part(&document_id, "document identifier")?;
+fn import_pdf_document(root: &Path, owner_directory: &str, owner_id: &str, document_id: &str, source_path: &str) -> Result<String, String> {
+    safe_path_part(owner_id, "document owner identifier")?;
+    safe_path_part(document_id, "document identifier")?;
     let source = PathBuf::from(source_path);
     let mut file = fs::File::open(&source).map_err(|error| error.to_string())?;
     let mut header = [0_u8; 5];
     file.read_exact(&mut header).map_err(|error| error.to_string())?;
     if &header != b"%PDF-" { return Err("The selected file is not a valid PDF document.".into()); }
-    let relative = PathBuf::from("securities").join(&security_id).join(format!("{document_id}.pdf"));
-    let destination = document_storage_path(&app)?.join(&relative);
+    let relative = PathBuf::from(owner_directory).join(owner_id).join(format!("{document_id}.pdf"));
+    let destination = root.join(&relative);
     if let Some(parent) = destination.parent() { fs::create_dir_all(parent).map_err(|error| error.to_string())?; }
     fs::copy(source, destination).map_err(|error| error.to_string())?;
     Ok(relative.to_string_lossy().replace('\\', "/"))
+}
+
+#[tauri::command]
+fn import_security_document(app: tauri::AppHandle, security_id: String, document_id: String, source_path: String) -> Result<String, String> {
+    import_pdf_document(&document_storage_path(&app)?, "securities", &security_id, &document_id, &source_path)
+}
+
+#[tauri::command]
+fn import_research_topic_document(app: tauri::AppHandle, topic_id: String, document_id: String, source_path: String) -> Result<String, String> {
+    import_pdf_document(&document_storage_path(&app)?, "topics", &topic_id, &document_id, &source_path)
 }
 
 #[tauri::command]
@@ -516,6 +525,11 @@ pub fn run() {
         description: "investment_checklist",
         sql: include_str!("../migrations/011_investment_checklist.sql"),
         kind: MigrationKind::Up,
+    }, Migration {
+        version: 12,
+        description: "research_topic_documents",
+        sql: include_str!("../migrations/012_research_topic_documents.sql"),
+        kind: MigrationKind::Up,
     }];
 
     tauri::Builder::default()
@@ -527,7 +541,7 @@ pub fn run() {
                 .add_migrations("sqlite:equity-journal.sqlite3", migrations)
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![fetch_favicon_resource, store_favicon, load_favicon, set_theme_menu, get_database_config, save_database_config, change_database_path, fetch_yahoo_prices, search_yahoo_securities, get_document_storage_config, change_document_storage_path, import_security_document, open_security_document, reveal_security_document, remove_security_document, remove_security_document_directory, store_editor_image, load_editor_image, remove_editor_image, remove_topic_attachment_directory])
+        .invoke_handler(tauri::generate_handler![fetch_favicon_resource, store_favicon, load_favicon, set_theme_menu, get_database_config, save_database_config, change_database_path, fetch_yahoo_prices, search_yahoo_securities, get_document_storage_config, change_document_storage_path, import_security_document, import_research_topic_document, open_security_document, reveal_security_document, remove_security_document, remove_security_document_directory, store_editor_image, load_editor_image, remove_editor_image, remove_topic_attachment_directory])
         .setup(|app| {
             let dark = CheckMenuItemBuilder::new("Dark").id("theme-dark").checked(true).build(app)?;
             let light = CheckMenuItemBuilder::new("Light").id("theme-light").build(app)?;
@@ -578,6 +592,34 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running EquityJournal");
+}
+
+#[cfg(test)]
+mod document_import_tests {
+    use super::import_pdf_document;
+    use std::{fs, time::{SystemTime, UNIX_EPOCH}};
+
+    #[test]
+    fn imports_topic_and_security_pdfs_into_separate_managed_directories() {
+        let unique = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let root = std::env::temp_dir().join(format!("equity-journal-doc-test-{}-{unique}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let source = root.join("source.pdf");
+        fs::write(&source, b"%PDF-1.4\nResearch document").unwrap();
+        let source_path = source.to_str().unwrap();
+        let topic_path = import_pdf_document(&root, "topics", "owner", "report", source_path).unwrap();
+        let security_path = import_pdf_document(&root, "securities", "owner", "report", source_path).unwrap();
+        assert_eq!(topic_path, "topics/owner/report.pdf");
+        assert_eq!(security_path, "securities/owner/report.pdf");
+        assert_eq!(fs::read(root.join(&topic_path)).unwrap(), fs::read(&source).unwrap());
+        assert_eq!(fs::read(root.join(&security_path)).unwrap(), fs::read(&source).unwrap());
+        assert!(import_pdf_document(&root, "topics", "../escape", "report", source_path).is_err());
+        assert!(import_pdf_document(&root, "topics", "owner", "../escape", source_path).is_err());
+        fs::write(&source, b"This is not a PDF").unwrap();
+        assert!(import_pdf_document(&root, "topics", "owner", "invalid", source_path).is_err());
+        assert!(!root.join("topics/owner/invalid.pdf").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
 }
 
 #[cfg(test)]
