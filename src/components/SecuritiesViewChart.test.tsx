@@ -68,6 +68,120 @@ describe('Watchlist bottom price chart', () => {
     expect(screen.queryByRole('separator', { name: 'Resize price chart panel' })).not.toBeInTheDocument()
   })
 
+  it.each([false, true])('navigates rows and updates the chart with Up/Down without wrapping (watchlist: %s)', async (inWatchlist) => {
+    const { repository, watchlist } = await fixtures()
+    if (inWatchlist) await repository.addSecurity({ symbol: 'MSFT', name: 'Microsoft', currency: 'USD' })
+    render(<AppProvider repository={repository}><SecuritiesView watchlistId={inWatchlist ? watchlist.id : undefined}/></AppProvider>)
+    const appleRow = (await screen.findByText('Apple Inc.')).closest('tr')!
+    const nestleRow = screen.getByText('Nestlé').closest('tr')!
+    const scrollIntoView = vi.fn()
+    Object.defineProperty(nestleRow, 'scrollIntoView', { configurable: true, value: scrollIntoView })
+    fireEvent.click(appleRow)
+    expect(appleRow).toHaveFocus()
+
+    const firstBoundary = new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true })
+    fireEvent(appleRow, firstBoundary)
+    expect(firstBoundary.defaultPrevented).toBe(true)
+    expect(appleRow).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
+    expect(nestleRow).toHaveFocus()
+    expect(nestleRow).toHaveAttribute('aria-selected', 'true')
+    expect(appleRow).toHaveAttribute('aria-selected', 'false')
+    const panel = screen.getByRole('region', { name: 'NESN — Nestlé' })
+    expect(await within(panel).findByRole('img', { name: /adjusted closing price in CHF/i })).toBeInTheDocument()
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' })
+
+    const lastBoundary = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
+    fireEvent(nestleRow, lastBoundary)
+    expect(lastBoundary.defaultPrevented).toBe(true)
+    expect(nestleRow).toHaveFocus()
+    expect(nestleRow).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' })
+    expect(appleRow).toHaveFocus()
+    expect(appleRow).toHaveAttribute('aria-selected', 'true')
+    expect(nestleRow).toHaveAttribute('aria-selected', 'false')
+    expect(await within(screen.getByRole('region', { name: 'AAPL — Apple Inc.' })).findByRole('img', { name: /adjusted closing price in USD/i })).toBeInTheDocument()
+  })
+
+  it('navigates in the visible sort order and skips filtered-out securities', async () => {
+    const { repository } = await fixtures()
+    await repository.addSecurity({ symbol: 'MSFT', name: 'Apple supplier', currency: 'USD' })
+    render(<AppProvider repository={repository}><SecuritiesView/></AppProvider>)
+    await screen.findByText('Apple Inc.')
+    fireEvent.click(within(screen.getByRole('columnheader', { name: 'Symbol' })).getByRole('button'))
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search securities' }), { target: { value: 'Apple' } })
+    expect(screen.queryByText('Nestlé')).not.toBeInTheDocument()
+    const supplierRow = screen.getByText('Apple supplier').closest('tr')!
+    const appleRow = screen.getByText('Apple Inc.').closest('tr')!
+    fireEvent.click(supplierRow)
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
+    expect(appleRow).toHaveFocus()
+    expect(appleRow).toHaveAttribute('aria-selected', 'true')
+    expect(supplierRow).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getByRole('region', { name: 'AAPL — Apple Inc.' })).toBeInTheDocument()
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' })
+    expect(supplierRow).toHaveFocus()
+    expect(screen.getByRole('region', { name: 'MSFT — Apple supplier' })).toBeInTheDocument()
+  })
+
+  it('leaves arrow keys in search fields, row actions, and chart controls alone', async () => {
+    const { repository } = await fixtures()
+    render(<AppProvider repository={repository}><SecuritiesView/></AppProvider>)
+    const appleRow = (await screen.findByText('Apple Inc.')).closest('tr')!
+    fireEvent.click(appleRow)
+    for (const control of [screen.getByRole('searchbox', { name: 'Search securities' }), screen.getByRole('button', { name: 'Actions for Apple Inc.' }), screen.getByRole('button', { name: '1Y' })]) {
+      control.focus()
+      const event = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
+      fireEvent(control, event)
+      expect(event.defaultPrevented).toBe(false)
+      expect(control).toHaveFocus()
+      expect(appleRow).toHaveAttribute('aria-selected', 'true')
+    }
+    const handle = screen.getByRole('separator', { name: 'Resize price chart panel' })
+    const height = Number(handle.getAttribute('aria-valuenow'))
+    handle.focus()
+    fireEvent.keyDown(handle, { key: 'ArrowUp' })
+    expect(handle).toHaveAttribute('aria-valuenow', String(height + 16))
+    expect(appleRow).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('ignores modified arrows and unrelated keys on the selected row', async () => {
+    const { repository } = await fixtures()
+    render(<AppProvider repository={repository}><SecuritiesView/></AppProvider>)
+    const row = (await screen.findByText('Apple Inc.')).closest('tr')!
+    fireEvent.click(row)
+    for (const options of [{ key: 'ArrowDown', shiftKey: true }, { key: 'ArrowDown', ctrlKey: true }, { key: 'ArrowDown', metaKey: true }, { key: 'ArrowDown', altKey: true }, { key: 'ArrowRight' }]) {
+      const event = new KeyboardEvent('keydown', { ...options, bubbles: true, cancelable: true })
+      fireEvent(row, event)
+      expect(event.defaultPrevented).toBe(false)
+      expect(row).toHaveFocus()
+      expect(row).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('region', { name: 'AAPL — Apple Inc.' })).toBeInTheDocument()
+    }
+  })
+
+  it('moves from the last clicked row in a comparison and resets the range-selection anchor', async () => {
+    const { repository } = await fixtures()
+    await repository.addSecurity({ symbol: 'MSFT', name: 'Microsoft', currency: 'USD' })
+    render(<AppProvider repository={repository}><SecuritiesView/></AppProvider>)
+    const appleRow = (await screen.findByText('Apple Inc.')).closest('tr')!
+    const nestleRow = screen.getByText('Nestlé').closest('tr')!
+    const microsoftRow = screen.getByText('Microsoft').closest('tr')!
+    fireEvent.click(appleRow)
+    fireEvent.click(nestleRow, { ctrlKey: true, metaKey: true })
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' })
+    expect(microsoftRow).toHaveFocus()
+    expect(microsoftRow).toHaveAttribute('aria-selected', 'true')
+    expect(appleRow).toHaveAttribute('aria-selected', 'false')
+    expect(nestleRow).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getByRole('region', { name: 'MSFT — Microsoft' })).toBeInTheDocument()
+    fireEvent.click(appleRow, { shiftKey: true })
+    expect(screen.getByRole('region', { name: 'Compare 2 securities' })).toBeInTheDocument()
+    expect(appleRow).toHaveAttribute('aria-selected', 'true')
+    expect(microsoftRow).toHaveAttribute('aria-selected', 'true')
+    expect(nestleRow).toHaveAttribute('aria-selected', 'false')
+  })
+
   it('refreshes the table prices along with the preview chart', async () => {
     const { repository } = await fixtures()
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ chart: { result: [{

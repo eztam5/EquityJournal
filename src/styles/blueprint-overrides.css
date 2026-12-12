@@ -112,6 +112,7 @@
 .securities-list-item.bp6-button .bp6-icon, .securities-list-item.bp6-button .bp6-icon svg { color: var(--muted) !important; fill: var(--muted) !important; }
 .all-securities-item.bp6-button .bp6-icon, .all-securities-item.bp6-button .bp6-icon svg { color: var(--accent) !important; fill: var(--accent) !important; }
 .security-table tbody tr.security-draggable-row { cursor: grab; user-select: none; }
+.security-table tbody tr.security-selected:focus { outline: none; }
 .security-table tbody,
 .security-table tbody td,
 .security-table tbody td * { -webkit-user-select: none; user-select: none; }
