@@ -1,5 +1,4 @@
 import type { ChecklistQuestion, ChecklistAnswer, SecurityChecklistAnswer } from '../domain/types'
-import { isVisibleInWorkspace, normalizeWorkspaceVisibility, type Workspace, type WorkspaceVisibility } from '../domain/workspaceVisibility'
 import Database from '@tauri-apps/plugin-sql'
 import type { EditorImage, EditorImageContentType, ResearchTopic, ResearchTopicDocument, ResearchTopicJournalEntry, ResearchTopicNote, Security, SecurityDocument, SecurityJournalEntry, SecurityLinkTemplate, SecurityNote, SecurityPrice, SecurityResearchTopic, Tag, TaggedSecurity, Taxonomy, Watchlist } from '../domain/types'
 import { cleanJournalDate, cleanOptionalDate, cleanRequired, cleanSecurityLinkTemplate, extractEditorImageIds, type EditorImageInput, type EditorImageReferenceScope, type EquityRepository, type JournalEntryInput, type ResearchTopicDocumentInput, type SecurityDocumentInput, type SecurityInput, type TopicJournalEntryInput, uuid } from './repository'
@@ -75,25 +74,25 @@ export class TauriRepository implements EquityRepository {
     return this.listSecurityPrices(securityId)
   }
   async listWatchlists(): Promise<Watchlist[]> {
-    const rows=await this.db.select<DbRow[]>('SELECT id,name,sort_order,visibility FROM watchlists ORDER BY sort_order,lower(name),id')
-    return rows.map((row)=>({id:String(row.id),name:String(row.name),sortOrder:Number(row.sort_order),visibility:normalizeWorkspaceVisibility(row.visibility)}))
+    const rows=await this.db.select<DbRow[]>('SELECT id,name,sort_order FROM watchlists ORDER BY sort_order,lower(name),id')
+    return rows.map((row)=>({id:String(row.id),name:String(row.name),sortOrder:Number(row.sort_order)}))
   }
-  async addWatchlist(value: string, visibility?: WorkspaceVisibility) {
+  async addWatchlist(value: string) {
     const rows=await this.db.select<Array<{next_order:number}>>('SELECT COALESCE(MAX(sort_order),-1)+1 next_order FROM watchlists')
-    const result = { id: uuid(), name: cleanRequired(value, 'a watchlist name'), sortOrder:rows[0]?.next_order??0, visibility:normalizeWorkspaceVisibility(visibility) }
-    try { await this.db.execute('INSERT INTO watchlists (id,name,sort_order,visibility) VALUES ($1,$2,$3,$4)', [result.id,result.name,result.sortOrder,result.visibility]) }
+    const result = { id: uuid(), name: cleanRequired(value, 'a watchlist name'), sortOrder:rows[0]?.next_order??0 }
+    try { await this.db.execute('INSERT INTO watchlists (id,name,sort_order) VALUES ($1,$2,$3)', [result.id,result.name,result.sortOrder]) }
     catch { throw new Error('A watchlist with this name already exists.') }
     return result
   }
   async updateWatchlist(watchlist: Watchlist) {
-    try { await this.db.execute('UPDATE watchlists SET name=$1,visibility=COALESCE($2,visibility) WHERE id=$3',[cleanRequired(watchlist.name,'a watchlist name'),watchlist.visibility??null,watchlist.id]) }
+    try { await this.db.execute('UPDATE watchlists SET name=$1 WHERE id=$2',[cleanRequired(watchlist.name,'a watchlist name'),watchlist.id]) }
     catch { throw new Error('A watchlist with this name already exists.') }
   }
-  async moveWatchlist(id:string,offset:-1|1,workspace?:Workspace) {
-    const ordered = (await this.listWatchlists()).filter((item) => !workspace || isVisibleInWorkspace(item.visibility, workspace))
+  async moveWatchlist(id:string,offset:-1|1) {
+    const ordered=await this.db.select<Array<{id:string;sort_order:number}>>('SELECT id,sort_order FROM watchlists ORDER BY sort_order,lower(name),id')
     const index=ordered.findIndex((watchlist)=>watchlist.id===id),target=ordered[index+offset]
     if(index<0||!target)return
-    await this.db.execute('UPDATE watchlists SET sort_order=CASE id WHEN $1 THEN $2 WHEN $3 THEN $4 END WHERE id IN ($1,$3)',[id,target.sortOrder,target.id,ordered[index].sortOrder])
+    await this.db.execute('UPDATE watchlists SET sort_order=CASE id WHEN $1 THEN $2 WHEN $3 THEN $4 END WHERE id IN ($1,$3)',[id,target.sort_order,target.id,ordered[index].sort_order])
   }
   async deleteWatchlist(id: string) { await this.db.execute('DELETE FROM watchlists WHERE id=$1', [id]) }
   async setWatchlistSecurity(watchlistId: string, securityId: string, assigned: boolean) {
@@ -101,18 +100,18 @@ export class TauriRepository implements EquityRepository {
     else await this.db.execute('DELETE FROM watchlist_securities WHERE watchlist_id=$1 AND security_id=$2', [watchlistId, securityId])
   }
   async listTaxonomies(): Promise<Taxonomy[]> {
-    const rows = await this.db.select<DbRow[]>('SELECT id,name,COALESCE(description,\'\') description,color,sort_order,visibility FROM taxonomies WHERE archived_at IS NULL ORDER BY sort_order,lower(name),id')
-    return rows.map((x) => ({ id: String(x.id), name: String(x.name), description: String(x.description), color: String(x.color), sortOrder: Number(x.sort_order), visibility: normalizeWorkspaceVisibility(x.visibility) }))
+    const rows = await this.db.select<DbRow[]>('SELECT id,name,COALESCE(description,\'\') description,color,sort_order FROM taxonomies WHERE archived_at IS NULL ORDER BY sort_order,lower(name),id')
+    return rows.map((x) => ({ id: String(x.id), name: String(x.name), description: String(x.description), color: String(x.color), sortOrder: Number(x.sort_order) }))
   }
-  async addTaxonomy(input: Pick<Taxonomy, 'name' | 'description' | 'color' | 'visibility'>) {
+  async addTaxonomy(input: Pick<Taxonomy, 'name' | 'description' | 'color'>) {
     const rows = await this.db.select<Array<{ next_order: number }>>('SELECT COALESCE(MAX(sort_order),-1)+1 next_order FROM taxonomies')
-    const result = { id: uuid(), name: cleanRequired(input.name, 'a taxonomy name'), description: input.description.trim(), color: input.color.toUpperCase(), sortOrder: rows[0]?.next_order ?? 0, visibility: normalizeWorkspaceVisibility(input.visibility) }
-    try { await this.db.execute('INSERT INTO taxonomies (id,name,description,color,sort_order,visibility) VALUES ($1,$2,$3,$4,$5,$6)', [result.id,result.name,result.description,result.color,result.sortOrder,result.visibility]) }
+    const result = { id: uuid(), name: cleanRequired(input.name, 'a taxonomy name'), description: input.description.trim(), color: input.color.toUpperCase(), sortOrder: rows[0]?.next_order ?? 0 }
+    try { await this.db.execute('INSERT INTO taxonomies (id,name,description,color,sort_order) VALUES ($1,$2,$3,$4,$5)', [result.id,result.name,result.description,result.color,result.sortOrder]) }
     catch { throw new Error('A taxonomy with this name already exists.') }
     return result
   }
-  async updateTaxonomy(taxonomy: Pick<Taxonomy, 'id' | 'name' | 'description' | 'color' | 'visibility'>) {
-    try { await this.db.execute('UPDATE taxonomies SET name=$1,description=$2,color=$3,visibility=COALESCE($4,visibility) WHERE id=$5',[cleanRequired(taxonomy.name,'a taxonomy name'),taxonomy.description.trim(),taxonomy.color.toUpperCase(),taxonomy.visibility??null,taxonomy.id]) }
+  async updateTaxonomy(taxonomy: Pick<Taxonomy, 'id' | 'name' | 'description' | 'color'>) {
+    try { await this.db.execute('UPDATE taxonomies SET name=$1,description=$2,color=$3 WHERE id=$4',[cleanRequired(taxonomy.name,'a taxonomy name'),taxonomy.description.trim(),taxonomy.color.toUpperCase(),taxonomy.id]) }
     catch { throw new Error('A taxonomy with this name already exists.') }
   }
   async deleteTaxonomy(id: string) {

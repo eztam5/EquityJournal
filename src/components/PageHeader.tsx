@@ -25,7 +25,6 @@ export function PageHeader({title,description,actions,className=''}:{title:React
   useEffect(()=>{
     const focusSearch=(event:KeyboardEvent)=>{
       if(!isPageSearchShortcut(event))return
-      if(header.current?.closest('[aria-hidden="true"]'))return
       const search=header.current?.querySelector<HTMLInputElement>('input[type="search"]')
       if(!search||search.disabled)return
       event.preventDefault()

@@ -5,7 +5,7 @@ export function DraggableDialog({ title, children, onClose, width = 480 }: { tit
   const panel = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState(() => ({ x: Math.max(24, (innerWidth - width) / 2), y: Math.max(48, innerHeight * .16) }))
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !panel.current?.closest('[aria-hidden="true"]')) onClose() }
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
     addEventListener('keydown', onKey); return () => removeEventListener('keydown', onKey)
   }, [onClose])
   const startDrag = (event: PointerEvent) => {

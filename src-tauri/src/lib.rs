@@ -530,11 +530,6 @@ pub fn run() {
         description: "research_topic_documents",
         sql: include_str!("../migrations/012_research_topic_documents.sql"),
         kind: MigrationKind::Up,
-    }, Migration {
-        version: 13,
-        description: "workspace_visibility",
-        sql: include_str!("../migrations/013_workspace_visibility.sql"),
-        kind: MigrationKind::Up,
     }];
 
     tauri::Builder::default()

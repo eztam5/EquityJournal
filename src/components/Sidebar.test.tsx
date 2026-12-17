@@ -16,7 +16,7 @@ describe('Sidebar taxonomy navigation',()=>{
     const security=await repository.addSecurity({symbol:'AAPL',name:'Apple Inc.',currency:'USD'})
     await repository.setAssignedTags(security.id,[software.id])
 
-    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()}/></AppProvider>)
+    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()} onNewTopic={vi.fn()}/></AppProvider>)
 
     expect(await screen.findByText('Industry')).toBeInTheDocument()
     expect(screen.queryByText('Software')).not.toBeInTheDocument()
@@ -42,7 +42,7 @@ describe('Sidebar taxonomy navigation',()=>{
     const taxonomy=await repository.addTaxonomy({name:'Research Workflow',description:'',color:'#4F7CAC'})
     const backlog=await repository.addTag({taxonomyId:taxonomy.id,parentId:null,name:'Backlog',description:'',color:taxonomy.color})
     await repository.addTag({taxonomyId:taxonomy.id,parentId:backlog.id,name:'Deep dive now',description:'',color:taxonomy.color})
-    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()}/></AppProvider>)
+    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()} onNewTopic={vi.fn()}/></AppProvider>)
     fireEvent.click(await screen.findByRole('button',{name:'Expand Research Workflow'}))
     fireEvent.click(await screen.findByRole('button',{name:'Backlog'}))
     expect(screen.getByRole('button',{name:'Research Workflow'})).toHaveClass('active')
@@ -63,7 +63,7 @@ describe('Sidebar taxonomy navigation',()=>{
     const security=await repository.addSecurity({symbol:'AAPL',name:'Apple Inc.',currency:'USD'})
     await repository.setAssignedTags(security.id,[software.id])
 
-    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()}/></AppProvider>)
+    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()} onNewTopic={vi.fn()}/></AppProvider>)
     fireEvent.click(await screen.findByRole('button',{name:'Expand Industry'}))
     fireEvent.click(await screen.findByRole('button',{name:'Expand Software'}))
 
@@ -76,7 +76,7 @@ describe('Sidebar taxonomy navigation',()=>{
     const repository=new LocalRepository();await repository.initialize()
     const security=await repository.addSecurity({symbol:'AAPL',name:'Apple Inc.',currency:'USD'})
     localStorage.setItem('equity-journal.recent-securities',JSON.stringify([security.id]))
-    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()}/></AppProvider>)
+    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()} onNewTopic={vi.fn()}/></AppProvider>)
 
     expect(await screen.findByText('Recently Viewed')).toBeInTheDocument()
     expect(screen.getByRole('button',{name:'Apple Inc. — AAPL'})).toBeInTheDocument()
@@ -85,11 +85,11 @@ describe('Sidebar taxonomy navigation',()=>{
   it('renames a watchlist from its context menu',async()=>{
     const repository=new LocalRepository();await repository.initialize()
     await repository.addWatchlist('Quality')
-    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()}/></AppProvider>)
+    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()} onNewTopic={vi.fn()}/></AppProvider>)
 
     fireEvent.contextMenu(await screen.findByRole('button',{name:'Quality'}),{clientX:20,clientY:30})
-    fireEvent.click(await screen.findByRole('menuitem',{name:'Edit'}))
-    const dialog=screen.getByRole('dialog',{name:'Edit watchlist'})
+    fireEvent.click(await screen.findByRole('menuitem',{name:'Rename'}))
+    const dialog=screen.getByRole('dialog',{name:'Rename watchlist'})
     fireEvent.change(within(dialog).getByLabelText('List name'),{target:{value:'High Quality'}})
     fireEvent.click(within(dialog).getByRole('button',{name:'Save'}))
 
@@ -99,7 +99,7 @@ describe('Sidebar taxonomy navigation',()=>{
 
   it('places Update quotes second in the All Securities context menu',async()=>{
     const repository=new LocalRepository();await repository.initialize()
-    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()}/></AppProvider>)
+    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()} onNewTopic={vi.fn()}/></AppProvider>)
 
     fireEvent.contextMenu(screen.getByRole('button',{name:'All Securities'}),{clientX:20,clientY:30})
 
@@ -114,11 +114,11 @@ describe('Sidebar taxonomy navigation',()=>{
     await repository.setWatchlistSecurity(watchlist.id,apple.id,true)
     const fetch=vi.fn().mockResolvedValue({ok:true,json:async()=>({chart:{result:[{meta:{symbol:'AAPL',currency:'USD',exchangeName:'NMS',exchangeTimezoneName:'America/New_York'},timestamp:[Date.UTC(2026,8,18,20)/1000],indicators:{quote:[{close:[250]}],adjclose:[{adjclose:[250]}]}}]}})})
     vi.stubGlobal('fetch',fetch)
-    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()}/></AppProvider>)
+    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()} onNewTopic={vi.fn()}/></AppProvider>)
 
     fireEvent.contextMenu(await screen.findByRole('button',{name:'Quality'}),{clientX:20,clientY:30})
     const items=await screen.findAllByRole('menuitem')
-    expect(items.slice(0,2).map((item)=>item.textContent)).toEqual(['Edit','Update quotes'])
+    expect(items.slice(0,2).map((item)=>item.textContent)).toEqual(['Rename','Update quotes'])
     fireEvent.click(screen.getByRole('menuitem',{name:'Update quotes'}))
 
     await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(1))
@@ -129,7 +129,7 @@ describe('Sidebar taxonomy navigation',()=>{
   it('edits a taxonomy from its context menu',async()=>{
     const repository=new LocalRepository();await repository.initialize()
     await repository.addTaxonomy({name:'Industry',description:'Company classification',color:'#4F7CAC'})
-    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()}/></AppProvider>)
+    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()} onNewTopic={vi.fn()}/></AppProvider>)
 
     fireEvent.contextMenu(await screen.findByRole('button',{name:'Industry'}),{clientX:20,clientY:30})
     fireEvent.click(await screen.findByRole('menuitem',{name:'Edit'}))
@@ -146,7 +146,7 @@ describe('Sidebar taxonomy navigation',()=>{
     const repository=new LocalRepository();await repository.initialize()
     const taxonomy=await repository.addTaxonomy({name:'Industry',description:'',color:'#4F7CAC'})
     const tag=await repository.addTag({taxonomyId:taxonomy.id,parentId:null,name:'Software',description:'',color:taxonomy.color})
-    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()}/><TaxonomyView id={taxonomy.id}/></AppProvider>)
+    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()} onNewTopic={vi.fn()}/><TaxonomyView id={taxonomy.id}/></AppProvider>)
 
     fireEvent.click(await screen.findByRole('button',{name:'Expand Industry'}))
     const sidebar=document.querySelector<HTMLElement>('.sidebar')!
@@ -168,7 +168,7 @@ describe('Sidebar taxonomy navigation',()=>{
     await repository.addWatchlist('First')
     await repository.addWatchlist('Second')
     await repository.addWatchlist('Third')
-    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()}/></AppProvider>)
+    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()} onNewTopic={vi.fn()}/></AppProvider>)
 
     fireEvent.contextMenu(await screen.findByRole('button',{name:'Second'}),{clientX:20,clientY:30})
     fireEvent.click(await screen.findByRole('menuitem',{name:'Move up'}))
@@ -189,7 +189,7 @@ describe('Sidebar taxonomy navigation',()=>{
     const tag=await repository.addTag({taxonomyId:taxonomy.id,parentId:null,name:'Software',description:'',color:taxonomy.color})
     await repository.copySecurityTag(apple.id,existing.id)
     await repository.copySecurityTag(apple.id,tag.id)
-    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()}/><SecuritiesView watchlistId={inWatchlist?watchlist.id:undefined}/></AppProvider>)
+    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()} onNewTopic={vi.fn()}/><SecuritiesView watchlistId={inWatchlist?watchlist.id:undefined}/></AppProvider>)
     fireEvent.click(await screen.findByRole('button',{name:'Expand Industry'}))
     const target=await screen.findByRole('button',{name:'Software'})
     const row=(await screen.findByText('Apple Inc.')).closest('tr')!
@@ -212,7 +212,7 @@ describe('Sidebar taxonomy navigation',()=>{
     const repository=new LocalRepository();await repository.initialize()
     const security=await repository.addSecurity({symbol:'AAPL',name:'Apple Inc.',currency:'USD'})
     const watchlist=await repository.addWatchlist('Quality')
-    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()}/><SecuritiesView/></AppProvider>)
+    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()} onNewTopic={vi.fn()}/><SecuritiesView/></AppProvider>)
 
     const row=(await screen.findByText('Apple Inc.')).closest('tr')
     expect(row).not.toBeNull()
@@ -234,7 +234,7 @@ describe('Sidebar taxonomy navigation',()=>{
     const apple=await repository.addSecurity({symbol:'AAPL',name:'Apple Inc.',currency:'USD'})
     const microsoft=await repository.addSecurity({symbol:'MSFT',name:'Microsoft',currency:'USD'})
     const watchlist=await repository.addWatchlist('Quality')
-    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()}/><SecuritiesView/></AppProvider>)
+    render(<AppProvider repository={repository}><Sidebar onNewSecurity={vi.fn()} onNewWatchlist={vi.fn()} onNewTaxonomy={vi.fn()} onNewTopic={vi.fn()}/><SecuritiesView/></AppProvider>)
 
     const appleRow=(await screen.findByText('Apple Inc.')).closest('tr')!
     const microsoftRow=screen.getByText('Microsoft').closest('tr')!

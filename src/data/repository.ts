@@ -1,5 +1,4 @@
 import type { ChecklistQuestion, ChecklistAnswer, SecurityChecklistAnswer } from '../domain/types'
-import type { Workspace, WorkspaceVisibility } from '../domain/workspaceVisibility'
 import type { EditorImage, EditorImageContentType, EditorImageOwnerType, ResearchTopic, ResearchTopicDocument, ResearchTopicJournalEntry, ResearchTopicNote, ResearchTopicRelations, Security, SecurityDocument, SecurityJournalEntry, SecurityLinkTemplate, SecurityNote, SecurityPrice, SecurityResearchTopic, Tag, TaggedSecurity, Taxonomy, Watchlist } from '../domain/types'
 
 export type JournalEntryInput = Pick<SecurityJournalEntry, 'securityId' | 'entryDate' | 'contentHtml'> & { id?: string }
@@ -22,14 +21,14 @@ export interface EquityRepository {
   listSecurityPrices(securityId: string): Promise<SecurityPrice[]>
   saveSecurityPrices(securityId: string, sourceSymbol: string, currency: string, prices: Array<Pick<SecurityPrice, 'priceDate' | 'close' | 'adjustedClose'>>): Promise<SecurityPrice[]>
   listWatchlists(): Promise<Watchlist[]>
-  addWatchlist(name: string, visibility?: WorkspaceVisibility): Promise<Watchlist>
+  addWatchlist(name: string): Promise<Watchlist>
   updateWatchlist(watchlist: Watchlist): Promise<void>
-  moveWatchlist(id: string, offset: -1 | 1, workspace?: Workspace): Promise<void>
+  moveWatchlist(id: string, offset: -1 | 1): Promise<void>
   deleteWatchlist(id: string): Promise<void>
   setWatchlistSecurity(watchlistId: string, securityId: string, assigned: boolean): Promise<void>
   listTaxonomies(): Promise<Taxonomy[]>
-  addTaxonomy(input: Pick<Taxonomy, 'name' | 'description' | 'color' | 'visibility'>): Promise<Taxonomy>
-  updateTaxonomy(taxonomy: Pick<Taxonomy, 'id' | 'name' | 'description' | 'color' | 'visibility'>): Promise<void>
+  addTaxonomy(input: Pick<Taxonomy, 'name' | 'description' | 'color'>): Promise<Taxonomy>
+  updateTaxonomy(taxonomy: Pick<Taxonomy, 'id' | 'name' | 'description' | 'color'>): Promise<void>
   deleteTaxonomy(id: string): Promise<void>
   listTags(taxonomyId: string): Promise<Tag[]>
   listTaggedSecurities(taxonomyId: string): Promise<TaggedSecurity[]>
