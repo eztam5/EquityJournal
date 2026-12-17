@@ -1,12 +1,4 @@
 /* Blueprint owns component structure; these rules connect it to EquityJournal's tokens and compact layout. */
-.app-module-tabs.bp6-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
-.app-module-tabs > .bp6-tab-list { flex: 0 0 40px; align-items: center; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--border); background: var(--sidebar); }
-.app-module-tabs > .bp6-tab-list > .bp6-tab { height: 40px; padding: 0 14px; color: var(--secondary); font-size: 13px; font-weight: 500; outline-offset: -3px; -webkit-user-select: none; user-select: none; }
-.app-module-tabs > .bp6-tab-list > .bp6-tab:focus:not(:focus-visible) { outline: none; }
-.app-module-tabs > .bp6-tab-list > .bp6-tab:hover { color: var(--text); background: var(--hover); }
-.app-module-tabs > .bp6-tab-list > .bp6-tab[aria-selected="true"] { color: var(--accent); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
-.app-module-tabs > .app-module-panel { display: flex; flex: 1; min-height: 0; margin: 0; overflow: hidden; }
-.app-module-tabs > .app-module-panel[aria-hidden="true"] { display: none; }
 .content.page.portfolio-page { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; }
 .portfolio-page-header { flex: none; padding-left: 20px; margin: 0; }
 .portfolio-empty-state { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 32px 24px; color: var(--muted); text-align: center; }

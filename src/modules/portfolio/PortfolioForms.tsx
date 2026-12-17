@@ -62,28 +62,39 @@ export interface TransactionPreset {
   title: string
 }
 
-export function TransactionForm({ transaction, preset, kind, accounts, securities, onSave, onClose }: {
+const securityTransactionKinds = transactionKinds.filter((kind) => {
+  const type = transactionType(kind)
+  return type.securities || type.dividend
+})
+
+export function TransactionForm({ transaction, preset, securityId, kind, accounts, securities, onSave, onClose }: {
   transaction?: PortfolioTransaction; preset?: TransactionPreset; kind: AccountKind; accounts: PortfolioAccount[]; securities: Security[]
+  securityId?: string
   onSave(input: TransactionInput, id?: string): Promise<void>; onClose(): void
 }) {
   const id = useId()
   const [input, setInput] = useState<TransactionInput>(() => {
     if (transaction) return transaction
-    const defaultKind = kind === 'securities' || !accounts.some((account) => account.kind === 'cash') ? 'opening_position' : 'deposit'
-    return { kind: preset?.kind ?? defaultKind, cashAccountId: preset?.cashAccountId, effectiveDate: currentLocalPriceDate() }
+    const hasCash = accounts.some((account) => account.kind === 'cash')
+    const hasSecurities = accounts.some((account) => account.kind === 'securities')
+    const defaultKind = securityId ? (hasCash ? (hasSecurities ? 'buy' : 'dividend') : 'opening_position')
+      : kind === 'securities' || !hasCash ? 'opening_position' : 'deposit'
+    return { kind: preset?.kind ?? defaultKind, cashAccountId: preset?.cashAccountId, securityId, effectiveDate: currentLocalPriceDate() }
   })
   const type = transactionType(input.kind)
   const currency = accounts.find((account) => account.id === input.cashAccountId)?.currencyCode
   const set = (field: keyof TransactionInput, value: string) => setInput((current) => ({ ...current, [field]: value }))
-  const selectKind = (kind: TransactionKind) => setInput(({ effectiveDate, brokerReference, note }) => ({ kind, effectiveDate, brokerReference, note }))
+  const selectKind = (kind: TransactionKind) => setInput(({ effectiveDate, brokerReference, note }) => ({ kind, effectiveDate, brokerReference, note, securityId }))
   const accountField = (field: 'cashAccountId' | 'securitiesAccountId' | 'destinationAccountId', label: string, accountKind: AccountKind, required = true) => {
     const choices = accounts.filter((account) => account.kind === accountKind && (
       field !== 'destinationAccountId' || (account.id !== input.cashAccountId && account.id !== input.securitiesAccountId &&
         (accountKind !== 'cash' || !currency || account.currencyCode === currency))
     ))
     const noDestination = field === 'destinationAccountId' && choices.length === 0
+    const missingAccount = required && choices.length === 0 && field !== 'destinationAccountId'
     return <FormGroup label={label} labelInfo={required ? undefined : '(optional)'} labelFor={`${id}-${field}`}
-      helperText={noDestination ? (accountKind === 'cash' && currency ? `A transfer requires another cash account in ${currency}.` : 'A transfer requires another account of the same type.') : undefined}>
+      helperText={noDestination ? (accountKind === 'cash' && currency ? `A transfer requires another cash account in ${currency}.` : 'A transfer requires another account of the same type.')
+        : missingAccount ? `Add a ${accountKind} account to record this transaction.` : undefined}>
       <HTMLSelect id={`${id}-${field}`} fill required={required} value={input[field] ?? ''}
         disabled={Boolean(preset?.cashAccountId && field === 'cashAccountId')} autoFocus={Boolean(preset && field === 'destinationAccountId')}
         onChange={(event) => {
@@ -108,7 +119,7 @@ export function TransactionForm({ transaction, preset, kind, accounts, securitie
     <div className="portfolio-form-row">
       {!preset && <FormGroup label="Transaction type" labelFor={`${id}-type`}>
         <HTMLSelect id={`${id}-type`} fill value={input.kind} onChange={(event) => selectKind(event.target.value as TransactionKind)}>
-          {transactionKinds.map((kind) => <option key={kind} value={kind}>{transactionType(kind).label}</option>)}
+          {(securityId ? securityTransactionKinds : transactionKinds).map((kind) => <option key={kind} value={kind}>{transactionType(kind).label}</option>)}
         </HTMLSelect>
       </FormGroup>}
       <FormGroup label="Date" labelFor={`${id}-date`}>
@@ -119,7 +130,7 @@ export function TransactionForm({ transaction, preset, kind, accounts, securitie
     {(type.securities || type.dividend) && accountField('securitiesAccountId', type.transfer ? 'Source securities account' : 'Securities account', 'securities', !type.dividend)}
     {type.transfer && accountField('destinationAccountId', 'Destination account', type.transfer)}
     {(type.securities || type.dividend) && <FormGroup label="Security" labelFor={`${id}-security`}>
-      <HTMLSelect id={`${id}-security`} fill required value={input.securityId ?? ''} onChange={(event) => set('securityId', event.target.value)}>
+      <HTMLSelect id={`${id}-security`} fill required disabled={Boolean(securityId)} value={input.securityId ?? ''} onChange={(event) => set('securityId', event.target.value)}>
         <option value="">Select a security</option>
         {securities.map((security) => <option key={security.id} value={security.id}>{security.symbol} · {security.name}</option>)}
       </HTMLSelect>

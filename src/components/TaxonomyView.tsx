@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'reac
 import { Button, Callout, Icon, InputGroup, Menu, MenuItem, PopoverNext, Tree, type TreeNodeInfo } from '@blueprintjs/core'
 import { useApp } from '../app/AppContext'
 import type { Tag, TaggedSecurity } from '../domain/types'
+import { usePortfolioSecurity } from '../modules/portfolio/PortfolioSecurityContext'
 import { ConfirmDialog, TagForm, TaxonomyForm } from './Forms'
 import { showTaxonomySecurityMenu, showTaxonomyTagMenu } from './taxonomyContextMenus'
 import { buildTaxonomyTreeModel, filterTaxonomyTreeModel, resolveTagDrop, type TaxonomyTreeModelNode } from './taxonomyTreeModel'
@@ -14,6 +15,7 @@ import { TaxonomyMarker } from './TaxonomyMarker'
 
 export function TaxonomyView({ id }: { id: string }) {
   const app = useApp()
+  const portfolio = usePortfolioSecurity()
   const taxonomy = app.taxonomies.find((item) => item.id === id)
   const [tags, setTags] = useState<Tag[]>([])
   const [taggedSecurities, setTaggedSecurities] = useState<TaggedSecurity[]>([])
@@ -189,7 +191,11 @@ export function TaxonomyView({ id }: { id: string }) {
         onNodeContextMenu={(node, _path, event) => {
           if (!node.nodeData) openTagMenu(event)
           else if (node.nodeData.kind === 'tag') openTagMenu(event, node.nodeData.tag)
-          else showTaxonomySecurityMenu(event, node.nodeData.security.id, node.nodeData.tagId, (securityId, tagId) => { void removeAssignment(securityId, tagId) })
+          else showTaxonomySecurityMenu(event, node.nodeData.security.id, node.nodeData.tagId, {
+            open: app.openSecurity,
+            openTransaction: portfolio?.openTransaction,
+            remove: (securityId, tagId) => { void removeAssignment(securityId, tagId) },
+          })
         }}
       />
       {searching && model.length === 0 && <div className="empty-state">No matching tags or securities.</div>}

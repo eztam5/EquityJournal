@@ -17,6 +17,12 @@
 .portfolio-table tbody tr:hover { background: var(--hover); }
 .portfolio-holdings { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; }
 .portfolio-holdings span { margin-left: 4px; color: var(--secondary); }
+.portfolio-security-link { padding: 0; border: 0; background: transparent; }
+.portfolio-security-link:hover:not(:disabled) { background: transparent; text-decoration: underline; }
+.security-portfolio-details { min-width: 0; padding-block: 12px; }
+.security-portfolio-details > h2 { margin: 0 20px 8px; font-size: 18px; }
+.security-portfolio-details > h3 { margin: 12px 20px 6px; font-size: 14px; }
+.security-portfolio-details > p { margin: 0 20px; }
 .portfolio-form { max-height: min(64vh, calc(100vh - 140px)); overflow-y: auto; padding: 2px; }
 .portfolio-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .portfolio-form-row > :only-child { grid-column: 1 / -1; }

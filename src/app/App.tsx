@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
-import { Tab, Tabs } from '@blueprintjs/core'
 import { useApp } from './AppContext'
 import { SettingsDialog } from '../components/SettingsDialog'
-import { ResearchModule } from '../modules/research/ResearchModule'
-import { PortfolioModule } from '../modules/portfolio/PortfolioModule'
+import { WorkspaceLayout } from '../components/WorkspaceLayout'
+import { SecuritiesView } from '../components/SecuritiesView'
+import { SecurityDetailView } from '../components/SecurityDetailView'
+import { TaxonomyView } from '../components/TaxonomyView'
+import { ResearchModule, ResearchSidebarSection } from '../modules/research/ResearchModule'
+import { PortfolioModule, PortfolioSidebarSection } from '../modules/portfolio/PortfolioModule'
+import { PortfolioSecurityProvider } from '../modules/portfolio/PortfolioSecurityContext'
 
-type AppModule = 'research' | 'portfolio'
 export function App(){
-  const app=useApp();const[activeModule,setActiveModule]=useState<AppModule>('research');const[showSettings,setShowSettings]=useState(false)
+  const app=useApp();const[showSettings,setShowSettings]=useState(false)
   useEffect(()=>{
     if(!('__TAURI_INTERNALS__' in window))return
     let unlisten:(()=>void)|undefined
@@ -17,11 +20,18 @@ export function App(){
   useEffect(()=>{if('__TAURI_INTERNALS__' in window)import('@tauri-apps/api/core').then(({invoke})=>invoke('set_theme_menu',{mode:app.theme}))},[app.theme])
   if(app.error)return <div className="fatal-error"><h1>EquityJournal could not start</h1><p>{app.error}</p></div>
   if(!app.ready)return <div className="loading-screen"><div className="spinner"/>Loading EquityJournal…</div>
+  const { view } = app
   return <div className="app-shell">
-    <Tabs id="application-modules" className="app-module-tabs" animate={false} selectedTabId={activeModule} renderActiveTabPanelOnly={false} onChange={(id)=>{if(id==='research'||id==='portfolio')setActiveModule(id)}}>
-      <Tab id="research" title="Research" icon="series-search" disabled={false} panelClassName="app-module-panel" panel={<ResearchModule active={activeModule==='research'}/>}/>
-      <Tab id="portfolio" title="Portfolio" icon="chart" disabled={false} panelClassName="app-module-panel" panel={<PortfolioModule active={activeModule==='portfolio'}/>}/>
-    </Tabs>
+    <PortfolioSecurityProvider>
+      <WorkspaceLayout section={<><ResearchSidebarSection/><PortfolioSidebarSection/></>}>
+        {view.type === 'all-securities' && <SecuritiesView/>}
+        {view.type === 'watchlist' && <SecuritiesView watchlistId={view.id}/>}
+        {view.type === 'taxonomy' && <TaxonomyView id={view.id}/>}
+        {view.type === 'security' && <SecurityDetailView id={view.id}/>}
+        {(view.type === 'topics' || view.type === 'topic') && <ResearchModule topicId={view.type === 'topic' ? view.id : undefined}/>}
+        {view.type === 'accounts' && <PortfolioModule kind={view.kind}/>}
+      </WorkspaceLayout>
+    </PortfolioSecurityProvider>
     <SettingsDialog isOpen={showSettings} onClose={()=>setShowSettings(false)}/>
   </div>
 }
