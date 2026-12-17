@@ -56,14 +56,21 @@ export function AccountForm({ kind, onSave, onClose }: {
   </PortfolioForm>
 }
 
-export function TransactionForm({ transaction, kind, accounts, securities, onSave, onClose }: {
-  transaction?: PortfolioTransaction; kind: AccountKind; accounts: PortfolioAccount[]; securities: Security[]
+export interface TransactionPreset {
+  kind: TransactionKind
+  cashAccountId?: string
+  title: string
+}
+
+export function TransactionForm({ transaction, preset, kind, accounts, securities, onSave, onClose }: {
+  transaction?: PortfolioTransaction; preset?: TransactionPreset; kind: AccountKind; accounts: PortfolioAccount[]; securities: Security[]
   onSave(input: TransactionInput, id?: string): Promise<void>; onClose(): void
 }) {
   const id = useId()
-  const [input, setInput] = useState<TransactionInput>(() => transaction ?? {
-    kind: kind === 'securities' || !accounts.some((account) => account.kind === 'cash') ? 'opening_position' : 'deposit',
-    effectiveDate: currentLocalPriceDate(),
+  const [input, setInput] = useState<TransactionInput>(() => {
+    if (transaction) return transaction
+    const defaultKind = kind === 'securities' || !accounts.some((account) => account.kind === 'cash') ? 'opening_position' : 'deposit'
+    return { kind: preset?.kind ?? defaultKind, cashAccountId: preset?.cashAccountId, effectiveDate: currentLocalPriceDate() }
   })
   const type = transactionType(input.kind)
   const currency = accounts.find((account) => account.id === input.cashAccountId)?.currencyCode
@@ -74,11 +81,15 @@ export function TransactionForm({ transaction, kind, accounts, securities, onSav
       field !== 'destinationAccountId' || (account.id !== input.cashAccountId && account.id !== input.securitiesAccountId &&
         (accountKind !== 'cash' || !currency || account.currencyCode === currency))
     ))
-    return <FormGroup label={label} labelInfo={required ? undefined : '(optional)'} labelFor={`${id}-${field}`}>
-      <HTMLSelect id={`${id}-${field}`} fill required={required} value={input[field] ?? ''} onChange={(event) => {
-        const value = event.target.value
-        setInput((current) => ({ ...current, [field]: value, ...(field !== 'destinationAccountId' ? { destinationAccountId: null } : {}) }))
-      }}>
+    const noDestination = field === 'destinationAccountId' && choices.length === 0
+    return <FormGroup label={label} labelInfo={required ? undefined : '(optional)'} labelFor={`${id}-${field}`}
+      helperText={noDestination ? (accountKind === 'cash' && currency ? `A transfer requires another cash account in ${currency}.` : 'A transfer requires another account of the same type.') : undefined}>
+      <HTMLSelect id={`${id}-${field}`} fill required={required} value={input[field] ?? ''}
+        disabled={Boolean(preset?.cashAccountId && field === 'cashAccountId')} autoFocus={Boolean(preset && field === 'destinationAccountId')}
+        onChange={(event) => {
+          const value = event.target.value
+          setInput((current) => ({ ...current, [field]: value, ...(field !== 'destinationAccountId' ? { destinationAccountId: null } : {}) }))
+        }}>
         <option value="">{required ? 'Select an account' : 'None'}</option>
         {choices.map((account) => <option key={account.id} value={account.id}>
           {[account.name, account.currencyCode].filter(Boolean).join(' · ')}
@@ -87,17 +98,19 @@ export function TransactionForm({ transaction, kind, accounts, securities, onSav
     </FormGroup>
   }
   const amountField = (field: 'cashAmount' | 'quantity' | 'feeAmount' | 'withholdingAmount', label: string, required = true) =>
-    <FormGroup label={label} labelInfo={required ? undefined : '(optional)'} labelFor={`${id}-${field}`}>
-      <InputGroup id={`${id}-${field}`} inputMode="decimal" required={required} value={input[field] ?? ''} onChange={(event) => set(field, event.target.value)}/>
+    <FormGroup label={label} labelInfo={required ? undefined : '(optional)'} labelFor={`${id}-${field}`}
+      helperText={input.kind === 'interest' && field === 'cashAmount' ? 'Enter a negative amount for interest charged.' : undefined}>
+      <InputGroup id={`${id}-${field}`} inputMode="decimal" required={required} value={input[field] ?? ''}
+        autoFocus={Boolean(preset && !type.transfer && field === 'cashAmount')} onChange={(event) => set(field, event.target.value)}/>
     </FormGroup>
 
-  return <PortfolioForm title={transaction ? 'Edit transaction' : 'New transaction'} onClose={onClose} onSave={() => onSave(input, transaction?.id)}>
+  return <PortfolioForm title={transaction ? 'Edit transaction' : preset?.title ?? 'New transaction'} onClose={onClose} onSave={() => onSave(input, transaction?.id)}>
     <div className="portfolio-form-row">
-      <FormGroup label="Transaction type" labelFor={`${id}-type`}>
+      {!preset && <FormGroup label="Transaction type" labelFor={`${id}-type`}>
         <HTMLSelect id={`${id}-type`} fill value={input.kind} onChange={(event) => selectKind(event.target.value as TransactionKind)}>
           {transactionKinds.map((kind) => <option key={kind} value={kind}>{transactionType(kind).label}</option>)}
         </HTMLSelect>
-      </FormGroup>
+      </FormGroup>}
       <FormGroup label="Date" labelFor={`${id}-date`}>
         <InputGroup id={`${id}-date`} type="date" required value={input.effectiveDate} onChange={(event) => set('effectiveDate', event.target.value)}/>
       </FormGroup>

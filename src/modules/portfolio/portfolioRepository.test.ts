@@ -58,4 +58,16 @@ describe('Portfolio ledger', () => {
     await expect(portfolio.saveTransaction({ kind: 'opening_position', effectiveDate, securitiesAccountId: securities.id, quantity: '1', securityId: 'absent' })).rejects.toThrow('no longer exists')
     expect(await portfolio.listTransactions()).toEqual([])
   })
+
+  it('stores interest credits, interest charges, fees and taxes as distinct cash events', async () => {
+    const { portfolio, cash } = await setup()
+    const input = { cashAccountId: cash.id, effectiveDate: '2026-12-15' }
+    await portfolio.saveTransaction({ ...input, kind: 'interest', cashAmount: '0.45' })
+    await portfolio.saveTransaction({ ...input, kind: 'interest', cashAmount: '-0.10' })
+    await portfolio.saveTransaction({ ...input, kind: 'fee', cashAmount: '0.05' })
+    await portfolio.saveTransaction({ ...input, kind: 'tax', cashAmount: '0.05' })
+    const transactions = await portfolio.listTransactions()
+    expect(transactions.map(({ kind }) => kind).sort()).toEqual(['fee', 'interest', 'interest', 'tax'])
+    expect(portfolioBalances(transactions, input.effectiveDate).cash.get(cash.id)).toBe('0.25')
+  })
 })

@@ -545,6 +545,11 @@ pub fn run() {
         description: "remove_portfolio_account_details",
         sql: include_str!("../migrations/015_remove_portfolio_account_details.sql"),
         kind: MigrationKind::Up,
+    }, Migration {
+        version: 16,
+        description: "cash_transaction_types",
+        sql: include_str!("../migrations/016_cash_transaction_types.sql"),
+        kind: MigrationKind::Up,
     }];
 
     tauri::Builder::default()

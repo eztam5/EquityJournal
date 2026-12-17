@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LocalRepository } from '../data/localRepository'
+import { createPortfolioRepository } from '../modules/portfolio/portfolioRepository'
 import { App } from './App'
 import { AppProvider } from './AppContext'
 
@@ -144,6 +145,86 @@ describe('application modules', () => {
     expect(researchTab).toHaveFocus()
     fireEvent.keyPress(researchTab, { key: ' ', charCode: 32 })
     expect(researchTab).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('books cash account context menu actions to the selected account', async () => {
+    const { repository } = await fixtures()
+    const portfolio = createPortfolioRepository(repository)
+    const source = await portfolio.addAccount({ name: 'Broker cash', kind: 'cash', currencyCode: 'USD' })
+    const destination = await portfolio.addAccount({ name: 'Savings', kind: 'cash', currencyCode: 'USD' })
+    await portfolio.addAccount({ name: 'Francs', kind: 'cash', currencyCode: 'CHF' })
+    fireEvent.click(screen.getByRole('tab', { name: 'Portfolio' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cash Accounts' }))
+    const row = await screen.findByRole('row', { name: /^Broker cash/ })
+    const actions = [
+      { title: 'Deposit', kind: 'deposit', amount: '100' },
+      { title: 'Withdrawal', kind: 'withdrawal', amount: '10' },
+      { title: 'Transfer', kind: 'cash_transfer', amount: '15' },
+      { title: 'Interest', kind: 'interest', amount: '1.25' },
+      { title: 'Fees', kind: 'fee', amount: '0.25' },
+    ]
+    const otherActions = [
+      { title: 'Buy', field: 'Quantity', cash: true },
+      { title: 'Sell', field: 'Quantity', cash: true },
+      { title: 'Dividend', field: 'Withholding tax', cash: true },
+      { title: 'Tax', field: 'Amount', cash: true },
+      { title: 'Securities transfer', field: 'Destination account', cash: false },
+      { title: 'Opening cash balance', field: 'Amount', cash: true },
+      { title: 'Opening position', field: 'Quantity', cash: false },
+    ]
+
+    for (const { title, kind, amount } of actions) {
+      fireEvent.contextMenu(row, { clientX: 30, clientY: 70 })
+      const action = await screen.findByRole('menuitem', { name: title })
+      if (kind === 'deposit') {
+        const items = screen.getAllByRole('menuitem')
+        const dividers = screen.getAllByRole('separator')
+        expect(dividers).toHaveLength(2)
+        const [otherDivider, openingDivider] = dividers
+        expect(items.map((item) => item.textContent)).toEqual([...actions, ...otherActions].map((item) => item.title))
+        expect(items[actions.length - 1].compareDocumentPosition(otherDivider)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        expect(otherDivider.compareDocumentPosition(items[actions.length])).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        expect(items[items.length - 3].compareDocumentPosition(openingDivider)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        expect(openingDivider.compareDocumentPosition(items[items.length - 2])).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      }
+      fireEvent.click(action)
+      const form = within(screen.getByRole('dialog', { name: title }))
+      const account = form.getByLabelText(kind === 'cash_transfer' ? 'Source cash account' : 'Cash account')
+      expect(account).toHaveValue(source.id)
+      expect(account).toBeDisabled()
+      if (kind === 'cash_transfer') {
+        const destinationField = form.getByLabelText('Destination account')
+        expect(within(destinationField).queryByRole('option', { name: /Francs|Broker cash/ })).not.toBeInTheDocument()
+        fireEvent.change(destinationField, { target: { value: destination.id } })
+      }
+      fireEvent.change(form.getByLabelText('Amount'), { target: { value: amount } })
+      fireEvent.click(form.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: title })).not.toBeInTheDocument())
+    }
+
+    expect(within(row).getByText('USD 76')).toBeInTheDocument()
+    expect(within(screen.getByRole('row', { name: /^Savings/ })).getByText('USD 15')).toBeInTheDocument()
+    const transactions = await portfolio.listTransactions()
+    expect(transactions).toHaveLength(actions.length)
+    for (const { kind, amount } of actions) {
+      expect(transactions).toContainEqual(expect.objectContaining({ kind, cashAccountId: source.id, cashAmount: amount }))
+    }
+
+    for (const { title, field, cash } of otherActions) {
+      fireEvent.contextMenu(row, { clientX: 30, clientY: 70 })
+      fireEvent.click(await screen.findByRole('menuitem', { name: title }))
+      const form = within(screen.getByRole('dialog', { name: title }))
+      expect(form.getByLabelText(new RegExp(`^${field}`))).toBeInTheDocument()
+      const account = form.queryByLabelText('Cash account', { exact: true })
+      if (cash) {
+        expect(account).toHaveValue(source.id)
+        expect(account).toBeDisabled()
+      } else {
+        expect(account).not.toBeInTheDocument()
+        expect(form.getByLabelText(/^(Source )?securities account$/i)).toBeInTheDocument()
+      }
+      fireEvent.click(form.getByRole('button', { name: 'Cancel' }))
+    }
   })
 
   it('keeps a Research form draft when visiting Portfolio and ignores Escape in the inactive form', async () => {
