@@ -66,8 +66,7 @@
 .comparison-legend-swatch { flex: none; }
 .comparison-legend-swatch line { stroke-width: 2; }
 .comparison-legend-value { color: var(--muted); font-variant-numeric: tabular-nums; }
-.securities-page .security-table thead th,
-.portfolio-table thead th { box-shadow: inset 0 -1px 0 var(--border); }
+.securities-page .security-table thead th { box-shadow: inset 0 -1px 0 var(--border); }
 .page-header-leading { min-width: 0; display: flex; align-items: flex-start; gap: 6px; }
 .page-back-button.bp6-button { width: 32px; height: 32px; min-width: 32px; flex: none; margin-top: 1px; }
 .page-heading { min-width: 0; }
@@ -304,17 +303,11 @@ table.document-table.bp6-html-table td:last-child { width: 132px; text-align: ri
 .editor-image-uploading { padding: 7px 20px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12px; }
 .editor-image-error { padding: 7px 20px; border-bottom: 1px solid var(--border); background: color-mix(in srgb,var(--danger) 10%,var(--window)); color: var(--danger); font-size: 12px; }
 
-.security-table.bp6-html-table,
-.portfolio-table.bp6-html-table { width: 100%; font-size: 12px; }
-.security-table.bp6-html-table th,
-.portfolio-table.bp6-html-table th { padding: 2px 12px; font-size: 11px; line-height: 1.1; vertical-align: middle; }
-.security-table.bp6-html-table td,
-.portfolio-table.bp6-html-table td { padding: 2px 12px; font-size: 12px; line-height: 1.1; vertical-align: middle; }
-table.security-table.bp6-html-table th:last-child,
-table.security-table.bp6-html-table td:last-child,
-table.portfolio-table.bp6-html-table .portfolio-transaction-actions { width: 68px; text-align: right; white-space: nowrap; }
-table.bp6-html-table.bp6-compact:is(.security-table, .portfolio-table) :is(th, td) { padding-bottom: 2px; padding-top: 2px; }
-table.portfolio-table.bp6-html-table.bp6-interactive tbody tr:hover td { cursor: default; }
+.security-table.bp6-html-table { width: 100%; font-size: 12px; }
+.security-table.bp6-html-table th { padding: 2px 12px; font-size: 11px; line-height: 1.1; vertical-align: middle; }
+.security-table.bp6-html-table td { padding: 2px 12px; font-size: 12px; line-height: 1.1; vertical-align: middle; }
+table.security-table.bp6-html-table th:last-child, table.security-table.bp6-html-table td:last-child { width: 68px; text-align: right; white-space: nowrap; }
+table.bp6-html-table.bp6-compact.security-table th, table.bp6-html-table.bp6-compact.security-table td { padding-bottom: 2px; padding-top: 2px; }
 .security-table .security-daily-change { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .security-change-display { display: inline-grid; grid-template-columns: 1em minmax(6ch, auto); align-items: center; gap: 4px; }
 .security-change-value { text-align: right; }
@@ -428,12 +421,9 @@ table.portfolio-table.bp6-html-table.bp6-interactive tbody tr:hover td { cursor:
 @keyframes sidebar-price-loading { from { transform: translateX(-30px); } to { transform: translateX(76px); } }
 @media (prefers-reduced-motion: reduce) { .sidebar-price-progress > span { animation: none; transform: translateX(23px); } }
 
-.security-table thead th, .portfolio-table thead th { position: relative; }
+.security-table thead th { position: relative; }
 .security-column-resizer { position: absolute; top: 0; right: -3px; bottom: 0; width: 7px; cursor: col-resize; touch-action: none; z-index: 1; }
-.security-column-resizer::after,
-.portfolio-table thead th:not(:last-child)::after { content: ''; position: absolute; top: 5px; bottom: 5px; width: 1px; background: var(--border); pointer-events: none; }
-.security-column-resizer::after { left: 3px; }
-.portfolio-table thead th:not(:last-child)::after { right: 0; }
+.security-column-resizer::after { content: ''; position: absolute; top: 5px; bottom: 5px; left: 3px; width: 1px; background: var(--border); pointer-events: none; }
 .security-column-resizer:hover, .security-column-resizer:focus-visible { background: var(--accent); }
 .security-table-resized th, .security-table-resized td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .security-table-resized thead th { overflow: visible; }

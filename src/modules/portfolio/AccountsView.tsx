@@ -1,27 +1,12 @@
-import { useEffect, useMemo, useState, type MouseEvent } from 'react'
-import { Button, Callout, HTMLTable, Icon, InputGroup, Menu, MenuDivider, MenuItem, showContextMenu, type MenuItemProps } from '@blueprintjs/core'
+import { useEffect, useMemo, useState } from 'react'
+import { Button, Callout, HTMLTable, Icon, InputGroup } from '@blueprintjs/core'
 import { useApp } from '../../app/AppContext'
 import { PageHeader } from '../../components/PageHeader'
 import { currentLocalPriceDate } from '../../utils/priceUpdates'
-import { AccountForm, TransactionForm, type TransactionPreset } from './PortfolioForms'
-import { portfolioBalances, transactionKinds, transactionType, type AccountKind, type PortfolioAccount, type PortfolioTransaction, type TransactionKind } from './portfolioLedger'
+import { AccountForm, TransactionForm } from './PortfolioForms'
+import { portfolioBalances, transactionType, type AccountKind, type PortfolioAccount, type PortfolioTransaction } from './portfolioLedger'
 import { createPortfolioRepository } from './portfolioRepository'
 import './portfolio.css'
-
-const cashAccountActions = [
-  { kind: 'deposit', title: 'Deposit', icon: 'arrow-down' },
-  { kind: 'withdrawal', title: 'Withdrawal', icon: 'arrow-up' },
-  { kind: 'cash_transfer', title: 'Transfer', icon: 'exchange' },
-  { kind: 'interest', title: 'Interest', icon: 'percentage' },
-  { kind: 'fee', title: 'Fees', icon: 'dollar' },
-] as const
-
-const openingTransactionKinds: TransactionKind[] = ['opening_cash', 'opening_position']
-const otherTransactionKinds = transactionKinds.filter((kind) =>
-  !cashAccountActions.some((action) => action.kind === kind) && !openingTransactionKinds.includes(kind),
-)
-
-type AccountDialog = { type: 'account' } | { type: 'transaction'; transaction?: PortfolioTransaction; preset?: TransactionPreset }
 
 export function AccountsView({ kind }: { kind: AccountKind }) {
   const app = useApp()
@@ -30,7 +15,7 @@ export function AccountsView({ kind }: { kind: AccountKind }) {
   const [error, setError] = useState('')
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [asOf, setAsOf] = useState(currentLocalPriceDate)
-  const [dialog, setDialog] = useState<AccountDialog>()
+  const [dialog, setDialog] = useState<'account' | 'transaction' | PortfolioTransaction>()
 
   useEffect(() => {
     let current = true
@@ -61,29 +46,10 @@ export function AccountsView({ kind }: { kind: AccountKind }) {
     return destination ? `${names.join(', ')} → ${accountsById.get(destination)?.name ?? destination}` : names.join(', ')
   }
 
-  function openCashAccountMenu(event: MouseEvent<HTMLTableRowElement>, cashAccountId: string) {
-    event.preventDefault()
-    const menuItem = (kind: TransactionKind, title: string, icon: MenuItemProps['icon'] = 'blank') =>
-      <MenuItem key={kind} text={title} icon={icon} onClick={() => setDialog({
-        type: 'transaction', preset: { kind, title, cashAccountId: transactionType(kind).cash ? cashAccountId : undefined },
-      })}/>
-    showContextMenu({
-      targetOffset: { left: event.clientX, top: event.clientY },
-      isDarkTheme: document.documentElement.classList.contains('bp6-dark'),
-      content: <Menu>
-        {cashAccountActions.map(({ kind, title, icon }) => menuItem(kind, title, icon))}
-        <MenuDivider/>
-        {otherTransactionKinds.map((kind) => menuItem(kind, transactionType(kind).label))}
-        <MenuDivider/>
-        {openingTransactionKinds.map((kind) => menuItem(kind, transactionType(kind).label))}
-      </Menu>,
-    })
-  }
-
   return <main className="content page portfolio-page">
     <PageHeader title={title} className="portfolio-page-header" actions={<>
-      <Button icon="add" text="New account" disabled={!data} onClick={() => setDialog({ type: 'account' })}/>
-      <Button icon="add" text="New transaction" intent="primary" disabled={!data?.accounts.length} onClick={() => setDialog({ type: 'transaction' })}/>
+      <Button icon="add" text="New account" disabled={!data} onClick={() => setDialog('account')}/>
+      <Button icon="add" text="New transaction" intent="primary" disabled={!data?.accounts.length} onClick={() => setDialog('transaction')}/>
     </>}/>
     {error && <Callout intent="danger" role="alert" title="Could not load accounts">
       <p>{error}</p>
@@ -96,14 +62,14 @@ export function AccountsView({ kind }: { kind: AccountKind }) {
     </section>}
     {data && accounts.length > 0 && <div className="portfolio-ledger">
       <label className="portfolio-as-of">As of <InputGroup type="date" value={asOf} onChange={(event) => setAsOf(event.target.value)}/></label>
-      <div className="content-panel portfolio-table-scroll">
-        <HTMLTable compact interactive striped className="portfolio-table" aria-label={title}>
+      <div className="portfolio-table-scroll">
+        <HTMLTable compact striped className="portfolio-table" aria-label={title}>
           <thead><tr><th scope="col">Account</th><th scope="col">{kind === 'cash' ? 'Balance' : 'Holdings'}</th></tr></thead>
           <tbody>{accounts.map((account) => {
             const positions = [...(balances.positions.get(account.id) ?? [])].map(([id, quantity]) => ({ id, symbol: securitiesById.get(id)?.symbol ?? id, quantity }))
               .sort((left, right) => left.symbol.localeCompare(right.symbol))
-            return <tr key={account.id} onContextMenu={account.kind === 'cash' ? (event) => openCashAccountMenu(event, account.id) : undefined}>
-              <td role="rowheader">{account.name}</td>
+            return <tr key={account.id}>
+              <th scope="row">{account.name}</th>
               <td>{account.kind === 'cash' ? `${account.currencyCode} ${balances.cash.get(account.id) ?? '0'}` : positions.length
                 ? <ul className="portfolio-holdings">{positions.map(({ id, symbol, quantity }) => <li key={id}>{symbol} <span>{quantity}</span></li>)}</ul> : '—'}</td>
             </tr>
@@ -111,9 +77,9 @@ export function AccountsView({ kind }: { kind: AccountKind }) {
         </HTMLTable>
       </div>
       <h2>Transactions</h2>
-      {transactions.length ? <div className="content-panel portfolio-table-scroll">
-        <HTMLTable compact interactive striped className="portfolio-table" aria-label="Transactions">
-          <thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">Accounts</th><th scope="col">Security</th><th scope="col">Quantity</th><th scope="col">Cash amount</th><th scope="col">Fee or tax</th><th scope="col">Note</th><th scope="col" className="portfolio-transaction-actions">Actions</th></tr></thead>
+      {transactions.length ? <div className="portfolio-table-scroll">
+        <HTMLTable compact striped className="portfolio-table" aria-label="Transactions">
+          <thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">Accounts</th><th scope="col">Security</th><th scope="col">Quantity</th><th scope="col">Cash amount</th><th scope="col">Fee or tax</th><th scope="col">Note</th><th scope="col">Actions</th></tr></thead>
           <tbody>{transactions.map((transaction) => {
             const adjustment = transaction.feeAmount ?? transaction.withholdingAmount
             return <tr key={transaction.id}>
@@ -121,19 +87,17 @@ export function AccountsView({ kind }: { kind: AccountKind }) {
               <td>{transaction.securityId ? securitiesById.get(transaction.securityId)?.symbol ?? transaction.securityId : '—'}</td>
               <td>{transaction.quantity ?? '—'}</td><td>{transaction.cashAmount ? `${transaction.cashCurrency} ${transaction.cashAmount}` : '—'}</td>
               <td>{adjustment ? `${transaction.cashCurrency} ${adjustment}` : '—'}</td><td>{transaction.note ?? '—'}</td>
-              <td className="portfolio-transaction-actions"><Button icon="edit" size="small" variant="minimal" aria-label={`Edit ${transactionType(transaction.kind).label.toLowerCase()} on ${transaction.effectiveDate}`} onClick={() => setDialog({ type: 'transaction', transaction })}/></td>
+              <td><Button icon="edit" size="small" variant="minimal" aria-label={`Edit ${transactionType(transaction.kind).label.toLowerCase()} on ${transaction.effectiveDate}`} onClick={() => setDialog(transaction)}/></td>
             </tr>
           })}</tbody>
         </HTMLTable>
       </div> : <p className="muted">No transactions through {date}.</p>}
     </div>}
-    {dialog?.type === 'account' && <AccountForm kind={kind} onClose={() => setDialog(undefined)} onSave={async (input) => {
+    {dialog === 'account' && <AccountForm kind={kind} onClose={() => setDialog(undefined)} onSave={async (input) => {
       const account = await repository.addAccount(input)
       setData((current) => current && { ...current, accounts: [...current.accounts, account].sort((left, right) => left.name.localeCompare(right.name)) })
     }}/>}
-    {dialog?.type === 'transaction' && data && <TransactionForm
-      key={dialog.transaction?.id ?? (dialog.preset ? `${dialog.preset.kind}:${dialog.preset.cashAccountId}` : 'new')}
-      kind={kind} transaction={dialog.transaction} preset={dialog.preset}
+    {dialog && dialog !== 'account' && data && <TransactionForm kind={kind} transaction={dialog === 'transaction' ? undefined : dialog}
       accounts={data.accounts} securities={app.securities} onClose={() => setDialog(undefined)} onSave={async (input, id) => {
         const transaction = await repository.saveTransaction(input, id)
         setData((current) => current && { ...current, transactions: [...current.transactions.filter((item) => item.id !== transaction.id), transaction] })

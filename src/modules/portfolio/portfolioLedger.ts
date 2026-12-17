@@ -21,9 +21,7 @@ export const transactionTypes = {
   buy: { label: 'Buy', cash: true, securities: true, fee: true },
   sell: { label: 'Sell', cash: true, securities: true, fee: true },
   dividend: { label: 'Dividend', cash: true, dividend: true },
-  interest: { label: 'Interest', cash: true },
   fee: { label: 'Fee', cash: true },
-  tax: { label: 'Tax', cash: true },
   cash_transfer: { label: 'Cash transfer', cash: true, transfer: 'cash' },
   securities_transfer: { label: 'Securities transfer', securities: true, transfer: 'securities' },
   opening_cash: { label: 'Opening cash balance', cash: true },
@@ -115,7 +113,7 @@ export function prepareTransaction(id: string, input: TransactionInput, accounts
   if (kind === 'cash_transfer' && cash?.currencyCode !== destination?.currencyCode) throw new Error('Cash transfers require accounts with the same currency.')
   const securityId = type.securities || type.dividend ? optionalText(input.securityId) : null
   if ((type.securities || type.dividend) && !securityId) throw new Error('Choose a security.')
-  const cashAmount = type.cash ? decimal(input.cashAmount, 'cash amount', kind === 'opening_cash' || kind === 'interest') : null
+  const cashAmount = type.cash ? decimal(input.cashAmount, 'cash amount', kind === 'opening_cash') : null
   const quantity = type.securities ? decimal(input.quantity, 'quantity', kind === 'opening_position') : null
   const feeAmount = type.fee && optionalText(input.feeAmount) ? decimal(input.feeAmount, 'fee', false, true) : null
   const withholdingAmount = type.dividend && optionalText(input.withholdingAmount) ? decimal(input.withholdingAmount, 'withholding tax', false, true) : null
@@ -154,7 +152,6 @@ export function cashMovement(transaction: PortfolioTransaction): string {
     case 'dividend': return addDecimals(cashAmount, negate(withholdingAmount ?? '0'))
     case 'withdrawal':
     case 'fee':
-    case 'tax':
     case 'cash_transfer': return negate(cashAmount)
     default: return cashAmount
   }
