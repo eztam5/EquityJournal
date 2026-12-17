@@ -1,4 +1,5 @@
 import type { ChecklistQuestion, ChecklistAnswer, SecurityChecklistAnswer } from '../domain/types'
+import { isVisibleInWorkspace, normalizeWorkspaceVisibility, type Workspace, type WorkspaceVisibility } from '../domain/workspaceVisibility'
 import type { EditorImage, EditorImageContentType, ResearchTopic, ResearchTopicDocument, ResearchTopicJournalEntry, ResearchTopicNote, Security, SecurityDocument, SecurityJournalEntry, SecurityLinkTemplate, SecurityNote, SecurityPrice, SecurityResearchTopic, Tag, Taxonomy, Watchlist } from '../domain/types'
 import { cleanJournalDate, cleanOptionalDate, cleanRequired, cleanSecurityLinkTemplate, extractEditorImageIds, type EditorImageInput, type EditorImageReferenceScope, type EquityRepository, type JournalEntryInput, type ResearchTopicDocumentInput, type SecurityDocumentInput, type SecurityInput, type TopicJournalEntryInput, uuid } from './repository'
 
@@ -58,6 +59,8 @@ export class LocalRepository implements EquityRepository {
       this.data = { ...emptyData(), ...JSON.parse(stored) }
       this.data.securities = this.data.securities.map((security) => ({ ...security, alternativeId: security.alternativeId ?? '' }))
       if(this.data.watchlists.some((watchlist)=>watchlist.sortOrder===undefined))this.data.watchlists=this.data.watchlists.toSorted((left,right)=>left.name.localeCompare(right.name)).map((watchlist,sortOrder)=>({...watchlist,sortOrder}))
+      this.data.watchlists = this.data.watchlists.map((item) => ({ ...item, visibility: normalizeWorkspaceVisibility(item.visibility) }))
+      this.data.taxonomies = this.data.taxonomies.map((item) => ({ ...item, visibility: normalizeWorkspaceVisibility(item.visibility) }))
     }
   }
 
@@ -119,20 +122,23 @@ export class LocalRepository implements EquityRepository {
     this.persist();return this.listSecurityPrices(securityId)
   }
   async listWatchlists() { return this.data.watchlists.toSorted((a,b)=>a.sortOrder-b.sortOrder||a.name.localeCompare(b.name)) }
-  async addWatchlist(value: string) {
+  async addWatchlist(value: string, visibility?: WorkspaceVisibility) {
     const name = cleanRequired(value, 'a watchlist name')
     if (this.data.watchlists.some((x) => x.name.toLowerCase() === name.toLowerCase())) throw new Error('A watchlist with this name already exists.')
-    const result = { id: uuid(), name, sortOrder:Math.max(-1,...this.data.watchlists.map((watchlist)=>watchlist.sortOrder))+1 }; this.data.watchlists.push(result); this.persist(); return result
+    const result = { id: uuid(), name, visibility: normalizeWorkspaceVisibility(visibility), sortOrder:Math.max(-1,...this.data.watchlists.map((watchlist)=>watchlist.sortOrder))+1 }; this.data.watchlists.push(result); this.persist(); return result
   }
   async updateWatchlist(watchlist: Watchlist) {
     const name=cleanRequired(watchlist.name,'a watchlist name')
     if(this.data.watchlists.some((item)=>item.id!==watchlist.id&&item.name.toLowerCase()===name.toLowerCase()))throw new Error('A watchlist with this name already exists.')
     const existing=this.data.watchlists.find((item)=>item.id===watchlist.id)
     if(!existing)throw new Error('The watchlist no longer exists.')
-    existing.name=name;this.persist()
+    existing.name = name
+    if (watchlist.visibility !== undefined) existing.visibility = normalizeWorkspaceVisibility(watchlist.visibility)
+    this.persist()
   }
-  async moveWatchlist(id:string,offset:-1|1) {
-    const ordered=await this.listWatchlists(),index=ordered.findIndex((watchlist)=>watchlist.id===id),target=ordered[index+offset]
+  async moveWatchlist(id:string,offset:-1|1,workspace?:Workspace) {
+    const ordered = (await this.listWatchlists()).filter((item) => !workspace || isVisibleInWorkspace(item.visibility, workspace))
+    const index=ordered.findIndex((watchlist)=>watchlist.id===id),target=ordered[index+offset]
     if(index<0||!target)return
     const current=ordered[index],currentOrder=current.sortOrder
     current.sortOrder=target.sortOrder;target.sortOrder=currentOrder;this.persist()
@@ -147,18 +153,22 @@ export class LocalRepository implements EquityRepository {
     if (assigned) this.data.watchlistSecurities.push({ watchlistId, securityId }); this.persist()
   }
   async listTaxonomies() { return this.data.taxonomies.toSorted((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)) }
-  async addTaxonomy(input: Pick<Taxonomy, 'name' | 'description' | 'color'>) {
+  async addTaxonomy(input: Pick<Taxonomy, 'name' | 'description' | 'color' | 'visibility'>) {
     const name = cleanRequired(input.name, 'a taxonomy name')
     if (this.data.taxonomies.some((x) => x.name.toLowerCase() === name.toLowerCase())) throw new Error('A taxonomy with this name already exists.')
-    const result = { id: uuid(), name, description: input.description.trim(), color: input.color.toUpperCase(), sortOrder: this.data.taxonomies.length }
+    const result = { id: uuid(), name, description: input.description.trim(), color: input.color.toUpperCase(), visibility: normalizeWorkspaceVisibility(input.visibility), sortOrder: this.data.taxonomies.length }
     this.data.taxonomies.push(result); this.persist(); return result
   }
-  async updateTaxonomy(taxonomy: Pick<Taxonomy, 'id' | 'name' | 'description' | 'color'>) {
+  async updateTaxonomy(taxonomy: Pick<Taxonomy, 'id' | 'name' | 'description' | 'color' | 'visibility'>) {
     const name=cleanRequired(taxonomy.name,'a taxonomy name')
     if(this.data.taxonomies.some((item)=>item.id!==taxonomy.id&&item.name.toLowerCase()===name.toLowerCase()))throw new Error('A taxonomy with this name already exists.')
     const existing=this.data.taxonomies.find((item)=>item.id===taxonomy.id)
     if(!existing)throw new Error('The taxonomy no longer exists.')
-    existing.name=name;existing.description=taxonomy.description.trim();existing.color=taxonomy.color.toUpperCase();this.persist()
+    existing.name = name
+    existing.description = taxonomy.description.trim()
+    existing.color = taxonomy.color.toUpperCase()
+    if (taxonomy.visibility !== undefined) existing.visibility = normalizeWorkspaceVisibility(taxonomy.visibility)
+    this.persist()
   }
   async deleteTaxonomy(id: string) {
     const tagIds = new Set(this.data.tags.filter((tag) => tag.taxonomyId === id).map((tag) => tag.id))

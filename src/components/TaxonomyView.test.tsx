@@ -101,7 +101,7 @@ describe('TaxonomyView drag and drop',()=>{
   it('edits the taxonomy from the root context menu',async()=>{
     const repository=new LocalRepository();await repository.initialize()
     const taxonomy=await repository.addTaxonomy({name:'Industry',description:'Company classification',color:'#4F7CAC'})
-    render(<AppProvider repository={repository}><Sidebar onNewSecurity={()=>{}} onNewWatchlist={()=>{}} onNewTaxonomy={()=>{}} onNewTopic={()=>{}}/><TaxonomyView id={taxonomy.id}/></AppProvider>)
+    render(<AppProvider repository={repository}><Sidebar onNewSecurity={()=>{}} onNewWatchlist={()=>{}} onNewTaxonomy={()=>{}}/><TaxonomyView id={taxonomy.id}/></AppProvider>)
     await screen.findByRole('heading',{name:'Industry'})
     const root=document.querySelector<HTMLElement>('[data-taxonomy-root-drop-target]')
     expect(root).not.toBeNull()

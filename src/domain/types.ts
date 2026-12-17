@@ -1,3 +1,5 @@
+import type { WorkspaceVisibility } from './workspaceVisibility'
+
 export type ThemeMode = 'dark' | 'light' | 'system'
 
 export interface Security {
@@ -34,6 +36,7 @@ export interface Watchlist {
   id: string
   name: string
   sortOrder: number
+  visibility?: WorkspaceVisibility
 }
 
 export interface Taxonomy {
@@ -42,6 +45,7 @@ export interface Taxonomy {
   description: string
   color: string
   sortOrder: number
+  visibility?: WorkspaceVisibility
 }
 
 export interface Tag {
@@ -156,6 +160,7 @@ export interface ResearchTopicRelations {
 
 export type View =
   | { type: 'all-securities' }
+  | { type: 'accounts' }
   | { type: 'watchlist'; id: string }
   | { type: 'topics' }
   | { type: 'topic'; id: string }

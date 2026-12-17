@@ -8,7 +8,7 @@ import { buildTaxonomyTreeModel, filterTaxonomyTreeModel, resolveTagDrop, type T
 import { useTaxonomyDragAndDrop, type TaxonomyDropOperation } from './useTaxonomyDragAndDrop'
 import { formatSecurityLabel } from '../utils/securityLabels'
 import { PageHeader, PageToolbarIconBar, PageToolbarIconButton } from './PageHeader'
-import { notifyTaxonomyTreeChanged } from '../utils/taxonomyTreeChanges'
+import { notifyTaxonomyTreeChanged, TAXONOMY_TREE_CHANGED_EVENT } from '../utils/taxonomyTreeChanges'
 import { copyHtmlTableToClipboard, copyTextToClipboard, csvFileName, exportTableAsCsv, exportTableAsHtml, saveCsvExport, type ExportTable } from '../utils/tableExport'
 import { TaxonomyMarker } from './TaxonomyMarker'
 
@@ -34,7 +34,17 @@ export function TaxonomyView({ id }: { id: string }) {
     setTaggedSecurities(nextSecurities)
   }, [app.repository, id])
 
-  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    const reload = () => {
+      void load().catch((reason) => setInteractionError(reason instanceof Error ? reason.message : String(reason)))
+    }
+    const onTreeChange = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === id) reload()
+    }
+    reload()
+    window.addEventListener(TAXONOMY_TREE_CHANGED_EVENT, onTreeChange)
+    return () => window.removeEventListener(TAXONOMY_TREE_CHANGED_EVENT, onTreeChange)
+  }, [id, load])
   useEffect(() => { setSearch('') }, [id])
 
   const handleDrop = useCallback(async (operation: TaxonomyDropOperation) => {
@@ -55,12 +65,11 @@ export function TaxonomyView({ id }: { id: string }) {
           return next
         })
       }
-      await load()
       notifyTaxonomyTreeChanged(id)
     } catch (reason) {
       setInteractionError(reason instanceof Error ? reason.message : String(reason))
     }
-  }, [app.repository, id, load, tags])
+  }, [app.repository, id, tags])
 
   const canDrop = useCallback((operation: TaxonomyDropOperation) => operation.kind === 'security'
     ? operation.fromTagId !== operation.toTagId
@@ -104,7 +113,6 @@ export function TaxonomyView({ id }: { id: string }) {
     setInteractionError('')
     try {
       await app.repository.removeSecurityTag(securityId, tagId)
-      await load()
       notifyTaxonomyTreeChanged(id)
     } catch (reason) {
       setInteractionError(reason instanceof Error ? reason.message : String(reason))
@@ -193,7 +201,7 @@ export function TaxonomyView({ id }: { id: string }) {
       title="Delete tag"
       message={`Do you really want to delete ${deleting.name}?`}
       onClose={() => setDeleting(undefined)}
-      onConfirm={async () => { await app.repository.deleteTag(id, deleting.id); await load(); notifyTaxonomyTreeChanged(id) }}
+      onConfirm={async () => { await app.repository.deleteTag(id, deleting.id); notifyTaxonomyTreeChanged(id) }}
     />}
   </main>
 }

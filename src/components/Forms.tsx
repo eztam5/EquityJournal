@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Button, Callout, FormGroup, InputGroup, TextArea, Tooltip } from '@blueprintjs/core'
+import { useEffect, useId, useState, type FormEvent } from 'react'
+import { Button, Callout, FormGroup, HTMLSelect, InputGroup, TextArea, Tooltip } from '@blueprintjs/core'
 import type { ResearchTopic, Security, Tag, Taxonomy, Watchlist } from '../domain/types'
+import { normalizeWorkspaceVisibility, type WorkspaceVisibility } from '../domain/workspaceVisibility'
 import { useApp } from '../app/AppContext'
 import { DialogActions, DraggableDialog } from './DraggableDialog'
 import { notifyTaxonomyTreeChanged } from '../utils/taxonomyTreeChanges'
@@ -36,14 +37,78 @@ export function SecurityForm({ security, onClose }: { security?: Security; onClo
   </form></DraggableDialog>
 }
 
-export function WatchlistForm({ watchlist, onClose }: { watchlist?:Watchlist;onClose(): void }) {
-  const app=useApp();const[name,setName]=useState(watchlist?.name??'');const[error,setError]=useState('');const submit=async(e:FormEvent)=>{e.preventDefault();try{if(watchlist)await app.updateWatchlist({...watchlist,name});else await app.addWatchlist(name);onClose()}catch(r){setError(r instanceof Error?r.message:String(r))}}
-  return <DraggableDialog title={watchlist?'Rename watchlist':'New watchlist'} onClose={onClose} width={420}><form onSubmit={submit} className="form-grid"><FormGroup label="List name" labelFor="watchlist-name"><InputGroup id="watchlist-name" autoCorrect="off" autoComplete="off" autoCapitalize="none" spellCheck={false} autoFocus maxLength={80} value={name} onChange={(e)=>setName(e.target.value)} placeholder="For example, Watchlist"/></FormGroup><ErrorText error={error}/><DialogActions><Button text="Cancel" onClick={onClose}/><Button type="submit" intent="primary" text="Save" disabled={!name.trim()}/></DialogActions></form></DraggableDialog>
+function WorkspaceVisibilityField({ value, onChange }: { value: WorkspaceVisibility; onChange(value: WorkspaceVisibility): void }) {
+  const id = useId()
+  return <FormGroup label="Show in" labelFor={id}>
+    <HTMLSelect id={id} fill value={value} onChange={(event) => onChange(normalizeWorkspaceVisibility(event.target.value))}
+      options={[
+        { value: 'both', label: 'Research and Portfolio' },
+        { value: 'research', label: 'Research only' },
+        { value: 'portfolio', label: 'Portfolio only' },
+      ]}
+    />
+  </FormGroup>
 }
 
-export function TaxonomyForm({ taxonomy, onClose }: { taxonomy?:Taxonomy;onClose(): void }) {
-  const app=useApp();const[name,setName]=useState(taxonomy?.name??'');const[description,setDescription]=useState(taxonomy?.description??'');const[color,setColor]=useState(taxonomy?.color??COLORS[0]);const[error,setError]=useState('');const submit=async(e:FormEvent)=>{e.preventDefault();try{if(taxonomy)await app.updateTaxonomy({id:taxonomy.id,name,description,color});else await app.addTaxonomy({name,description,color});onClose()}catch(r){setError(r instanceof Error?r.message:String(r))}}
-  return <DraggableDialog title={taxonomy?'Edit taxonomy':'New taxonomy'} onClose={onClose}><form onSubmit={submit} className="form-grid"><FormGroup label="Name" labelFor="taxonomy-name"><InputGroup id="taxonomy-name" autoFocus maxLength={80} value={name} onChange={(e)=>setName(e.target.value)} placeholder="For example, Investment Thesis"/></FormGroup><FormGroup label="Description" labelInfo="(optional)" labelFor="taxonomy-description"><TextArea id="taxonomy-description" fill value={description} onChange={(e)=>setDescription(e.target.value)} placeholder="Describe the purpose of this taxonomy"/></FormGroup><FormGroup label="Color"><ColorPicker value={color} onChange={setColor}/></FormGroup><ErrorText error={error}/><DialogActions><Button text="Cancel" onClick={onClose}/><Button type="submit" intent="primary" text="Save" disabled={!name.trim()}/></DialogActions></form></DraggableDialog>
+export function WatchlistForm({ watchlist, onClose }: { watchlist?: Watchlist; onClose(): void }) {
+  const app = useApp()
+  const id = useId()
+  const [name, setName] = useState(watchlist?.name ?? '')
+  const [visibility, setVisibility] = useState<WorkspaceVisibility>(watchlist?.visibility ?? 'both')
+  const [error, setError] = useState('')
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    try {
+      if (watchlist) await app.updateWatchlist({ ...watchlist, name, visibility })
+      else await app.addWatchlist(name, visibility)
+      onClose()
+    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)) }
+  }
+
+  return <DraggableDialog title={watchlist ? 'Edit watchlist' : 'New watchlist'} onClose={onClose} width={420}>
+    <form onSubmit={submit} className="form-grid">
+      <FormGroup label="List name" labelFor={id}>
+        <InputGroup id={id} autoCorrect="off" autoComplete="off" autoCapitalize="none" spellCheck={false} autoFocus maxLength={80} value={name} onChange={(event) => setName(event.target.value)} placeholder="For example, Watchlist"/>
+      </FormGroup>
+      <WorkspaceVisibilityField value={visibility} onChange={setVisibility}/>
+      <ErrorText error={error}/>
+      <DialogActions><Button text="Cancel" onClick={onClose}/><Button type="submit" intent="primary" text="Save" disabled={!name.trim()}/></DialogActions>
+    </form>
+  </DraggableDialog>
+}
+
+export function TaxonomyForm({ taxonomy, onClose }: { taxonomy?: Taxonomy; onClose(): void }) {
+  const app = useApp()
+  const id = useId()
+  const [name, setName] = useState(taxonomy?.name ?? '')
+  const [description, setDescription] = useState(taxonomy?.description ?? '')
+  const [color, setColor] = useState(taxonomy?.color ?? COLORS[0])
+  const [visibility, setVisibility] = useState<WorkspaceVisibility>(taxonomy?.visibility ?? 'both')
+  const [error, setError] = useState('')
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    const input = { name, description, color, visibility }
+    try {
+      if (taxonomy) await app.updateTaxonomy({ ...input, id: taxonomy.id })
+      else await app.addTaxonomy(input)
+      onClose()
+    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)) }
+  }
+
+  return <DraggableDialog title={taxonomy ? 'Edit taxonomy' : 'New taxonomy'} onClose={onClose}>
+    <form onSubmit={submit} className="form-grid">
+      <FormGroup label="Name" labelFor={`${id}-name`}>
+        <InputGroup id={`${id}-name`} autoFocus maxLength={80} value={name} onChange={(event) => setName(event.target.value)} placeholder="For example, Investment Thesis"/>
+      </FormGroup>
+      <FormGroup label="Description" labelInfo="(optional)" labelFor={`${id}-description`}>
+        <TextArea id={`${id}-description`} fill value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Describe the purpose of this taxonomy"/>
+      </FormGroup>
+      <FormGroup label="Color"><ColorPicker value={color} onChange={setColor}/></FormGroup>
+      <WorkspaceVisibilityField value={visibility} onChange={setVisibility}/>
+      <ErrorText error={error}/>
+      <DialogActions><Button text="Cancel" onClick={onClose}/><Button type="submit" intent="primary" text="Save" disabled={!name.trim()}/></DialogActions>
+    </form>
+  </DraggableDialog>
 }
 
 export function ResearchTopicForm({topic,onClose}:{topic?:ResearchTopic;onClose():void}) {
