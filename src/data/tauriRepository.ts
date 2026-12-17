@@ -1,6 +1,7 @@
 import type { ChecklistQuestion, ChecklistAnswer, SecurityChecklistAnswer } from '../domain/types'
 import { isVisibleInWorkspace, normalizeWorkspaceVisibility, type Workspace, type WorkspaceVisibility } from '../domain/workspaceVisibility'
 import Database from '@tauri-apps/plugin-sql'
+import { EQUITY_DATABASE_URL } from './sqlite'
 import type { EditorImage, EditorImageContentType, ResearchTopic, ResearchTopicDocument, ResearchTopicJournalEntry, ResearchTopicNote, Security, SecurityDocument, SecurityJournalEntry, SecurityLinkTemplate, SecurityNote, SecurityPrice, SecurityResearchTopic, Tag, TaggedSecurity, Taxonomy, Watchlist } from '../domain/types'
 import { cleanJournalDate, cleanOptionalDate, cleanRequired, cleanSecurityLinkTemplate, extractEditorImageIds, type EditorImageInput, type EditorImageReferenceScope, type EquityRepository, type JournalEntryInput, type ResearchTopicDocumentInput, type SecurityDocumentInput, type SecurityInput, type TopicJournalEntryInput, uuid } from './repository'
 
@@ -41,7 +42,7 @@ export class TauriRepository implements EquityRepository {
   }
 
   async initialize() {
-    this.db = await Database.load('sqlite:equity-journal.sqlite3')
+    this.db = await Database.load(EQUITY_DATABASE_URL)
     await this.db.execute('PRAGMA foreign_keys = ON')
   }
   async listSecurities(watchlistId?: string): Promise<Security[]> {
@@ -60,7 +61,13 @@ export class TauriRepository implements EquityRepository {
     catch { throw new Error('A security with this symbol already exists.') }
     await this.db.execute('DELETE FROM security_prices WHERE security_id=$1 AND source_symbol<>$2',[s.id,symbol])
   }
-  async deleteSecurity(id: string) { await this.db.execute("DELETE FROM editor_images WHERE owner_type='security' AND owner_id=$1",[id]);await this.db.execute('DELETE FROM securities WHERE id=$1', [id]) }
+  async deleteSecurity(id: string) {
+    try { await this.db.execute('DELETE FROM securities WHERE id=$1', [id]) }
+    catch (error) {
+      if (String(error).includes('FOREIGN KEY constraint failed')) throw new Error('This security is used in a portfolio transaction and cannot be deleted.')
+      throw error
+    }
+  }
   async listSecurityPrices(securityId:string):Promise<SecurityPrice[]> {
     const rows=await this.db.select<DbRow[]>('SELECT security_id,price_date,close,adjusted_close,currency,source_symbol,fetched_at FROM security_prices WHERE security_id=$1 ORDER BY price_date',[securityId])
     return rows.map((row)=>({securityId:String(row.security_id),priceDate:String(row.price_date),close:Number(row.close),adjustedClose:Number(row.adjusted_close),currency:String(row.currency),sourceSymbol:String(row.source_symbol),fetchedAt:String(row.fetched_at)}))

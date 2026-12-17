@@ -19,8 +19,8 @@ export function App(){
   if(!app.ready)return <div className="loading-screen"><div className="spinner"/>Loading EquityJournal…</div>
   return <div className="app-shell">
     <Tabs id="application-modules" className="app-module-tabs" animate={false} selectedTabId={activeModule} renderActiveTabPanelOnly={false} onChange={(id)=>{if(id==='research'||id==='portfolio')setActiveModule(id)}}>
-      <Tab id="research" title="Research" disabled={false} panelClassName="app-module-panel" panel={<ResearchModule active={activeModule==='research'}/>}/>
-      <Tab id="portfolio" title="Portfolio" disabled={false} panelClassName="app-module-panel" panel={<PortfolioModule active={activeModule==='portfolio'}/>}/>
+      <Tab id="research" title="Research" icon="series-search" disabled={false} panelClassName="app-module-panel" panel={<ResearchModule active={activeModule==='research'}/>}/>
+      <Tab id="portfolio" title="Portfolio" icon="chart" disabled={false} panelClassName="app-module-panel" panel={<PortfolioModule active={activeModule==='portfolio'}/>}/>
     </Tabs>
     <SettingsDialog isOpen={showSettings} onClose={()=>setShowSettings(false)}/>
   </div>

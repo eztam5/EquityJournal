@@ -535,6 +535,16 @@ pub fn run() {
         description: "workspace_visibility",
         sql: include_str!("../migrations/013_workspace_visibility.sql"),
         kind: MigrationKind::Up,
+    }, Migration {
+        version: 14,
+        description: "portfolio_accounts_and_transactions",
+        sql: include_str!("../migrations/014_portfolio_accounts.sql"),
+        kind: MigrationKind::Up,
+    }, Migration {
+        version: 15,
+        description: "remove_portfolio_account_details",
+        sql: include_str!("../migrations/015_remove_portfolio_account_details.sql"),
+        kind: MigrationKind::Up,
     }];
 
     tauri::Builder::default()

@@ -1,0 +1,16 @@
+.portfolio-ledger {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px 24px;
+}
+.portfolio-ledger h2 { margin: 8px 0 0; font-size: 16px; }
+.portfolio-ledger p { margin: 0; }
+.portfolio-as-of { display: flex; align-items: center; gap: 8px; justify-self: start; }
+.portfolio-table-scroll { overflow-x: auto; border: 1px solid var(--border); }
+.portfolio-table { width: 100%; }
+.portfolio-table th { white-space: nowrap; }
+.portfolio-holdings { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; }
+.portfolio-holdings span { margin-left: 4px; color: var(--secondary); }
+.portfolio-form { max-height: min(64vh, calc(100vh - 140px)); overflow-y: auto; padding: 2px; }
+.portfolio-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.portfolio-form-row > :only-child { grid-column: 1 / -1; }

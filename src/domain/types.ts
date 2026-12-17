@@ -160,7 +160,7 @@ export interface ResearchTopicRelations {
 
 export type View =
   | { type: 'all-securities' }
-  | { type: 'accounts' }
+  | { type: 'accounts'; kind: 'cash' | 'securities' }
   | { type: 'watchlist'; id: string }
   | { type: 'topics' }
   | { type: 'topic'; id: string }
