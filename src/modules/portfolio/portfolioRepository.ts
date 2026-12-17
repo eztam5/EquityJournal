@@ -6,7 +6,7 @@ import { prepareAccount, prepareTransaction, type AccountInput, type PortfolioAc
 
 interface PortfolioStorage {
   listAccounts(): Promise<PortfolioAccount[]>
-  listTransactions(securityId?: string): Promise<PortfolioTransaction[]>
+  listTransactions(): Promise<PortfolioTransaction[]>
   insertAccount(account: PortfolioAccount): Promise<void>
   writeTransaction(transaction: PortfolioTransaction, update: boolean): Promise<void>
 }
@@ -18,14 +18,13 @@ function sqlitePortfolioStorage(): PortfolioStorage {
     listAccounts: () => db.select<PortfolioAccount[]>(`
       SELECT id, name, kind, currency_code AS currencyCode
       FROM portfolio_accounts`),
-    listTransactions: (securityId) => db.select<PortfolioTransaction[]>(`
+    listTransactions: () => db.select<PortfolioTransaction[]>(`
       SELECT id, kind, effective_date AS effectiveDate, cash_account_id AS cashAccountId,
         securities_account_id AS securitiesAccountId, destination_account_id AS destinationAccountId,
         security_id AS securityId, cash_currency AS cashCurrency, cash_amount AS cashAmount, quantity,
         fee_amount AS feeAmount, withholding_amount AS withholdingAmount,
         broker_reference AS brokerReference, note
-      FROM portfolio_transactions${securityId === undefined ? '' : ' WHERE security_id = $1'}`,
-    securityId === undefined ? [] : [securityId]),
+      FROM portfolio_transactions`),
     async insertAccount(account) {
       await db.execute(`INSERT INTO portfolio_accounts (id, name, kind, currency_code)
         VALUES ($1, $2, $3, $4)`, [account.id, account.name, account.kind, account.currencyCode])
@@ -57,8 +56,8 @@ export function createPortfolioRepository(equity: Pick<EquityRepository, 'listSe
     async listAccounts() {
       return (await storage.listAccounts()).sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id))
     },
-    async listTransactions(securityId?: string) {
-      return (await storage.listTransactions(securityId)).sort((left, right) => right.effectiveDate.localeCompare(left.effectiveDate) || left.id.localeCompare(right.id))
+    async listTransactions() {
+      return (await storage.listTransactions()).sort((left, right) => right.effectiveDate.localeCompare(left.effectiveDate) || left.id.localeCompare(right.id))
     },
     async addAccount(input: AccountInput) {
       const account = prepareAccount(uuid(), input)

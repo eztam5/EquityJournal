@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import { createRepository, type EquityRepository } from '../data'
 import type { SecurityInput } from '../data/repository'
 import type { ResearchTopic, Security, SecurityLinkTemplate, Tag, Taxonomy, ThemeMode, View, Watchlist } from '../domain/types'
+import { isVisibleInWorkspace, type Workspace, type WorkspaceVisibility } from '../domain/workspaceVisibility'
 import { loadSecurityDisplayMode, SECURITY_DISPLAY_MODE_KEY, type SecurityDisplayMode } from '../utils/securityLabels'
 import { removeSecurityDocumentDirectory } from '../utils/securityDocumentStorage'
 import { cleanupOrphanedEditorImages, removeTopicAttachmentDirectory } from '../utils/editorImageStorage'
@@ -31,12 +32,12 @@ interface AppData {
   addSecurity(input: SecurityInput, watchlistId?: string): Promise<Security>
   updateSecurity(input: Security): Promise<void>
   deleteSecurity(id: string): Promise<void>
-  addWatchlist(name: string): Promise<void>
+  addWatchlist(name: string, visibility?: WorkspaceVisibility): Promise<void>
   updateWatchlist(watchlist: Watchlist): Promise<void>
-  moveWatchlist(id: string, offset: -1 | 1): Promise<void>
+  moveWatchlist(id: string, offset: -1 | 1, workspace?: Workspace): Promise<void>
   deleteWatchlist(id: string): Promise<void>
-  addTaxonomy(input: Pick<Taxonomy, 'name' | 'description' | 'color'>): Promise<void>
-  updateTaxonomy(taxonomy: Pick<Taxonomy, 'id' | 'name' | 'description' | 'color'>): Promise<void>
+  addTaxonomy(input: Pick<Taxonomy, 'name' | 'description' | 'color' | 'visibility'>): Promise<void>
+  updateTaxonomy(taxonomy: Pick<Taxonomy, 'id' | 'name' | 'description' | 'color' | 'visibility'>): Promise<void>
   deleteTaxonomy(id: string): Promise<void>
   addResearchTopic(title: string): Promise<ResearchTopic>
   updateResearchTopic(topic: Pick<ResearchTopic, 'id' | 'title'>): Promise<void>
@@ -45,6 +46,7 @@ interface AppData {
 }
 
 interface WorkspaceNavigation {
+  workspace: Workspace
   view: View
   canGoBack: boolean
   setView(view: View): void
@@ -175,10 +177,10 @@ export function AppProvider({ children, repository: suppliedRepository }: { chil
     await repository.deleteSecurity(id); await removeSecurityDocumentDirectory(id).catch(()=>{}); setRecentIds((ids) => ids.filter((value) => value !== id))
     await refresh()
   }
-  const addWatchlist = async (name: string) => { await repository.addWatchlist(name); await refresh() }
+  const addWatchlist = async (name: string, visibility?: WorkspaceVisibility) => { await repository.addWatchlist(name, visibility); await refresh() }
   const updateWatchlist = async (watchlist: Watchlist) => { await repository.updateWatchlist(watchlist); await refresh() }
-  const moveWatchlist = async (id: string, offset: -1 | 1) => {
-    await repository.moveWatchlist(id, offset)
+  const moveWatchlist = async (id: string, offset: -1 | 1, workspace?: Workspace) => {
+    await repository.moveWatchlist(id, offset, workspace)
     await refresh()
   }
   const deleteWatchlist = async (id: string) => {
@@ -197,7 +199,7 @@ export function AppProvider({ children, repository: suppliedRepository }: { chil
 
   const recent = recentIds.map((id) => securities.find((security) => security.id === id)).filter((value): value is Security => Boolean(value))
   const value: AppData = { repository, ready, error, securities, watchlists, taxonomies, securityLinkTemplates, researchTopics, recent, theme, securityDisplayMode, priceUpdateIntervalMinutes, setTheme, setSecurityDisplayMode, setPriceUpdateIntervalMinutes, updateQuotes, rememberSecurity, refresh, addSecurity, updateSecurity, deleteSecurity, addWatchlist, updateWatchlist, moveWatchlist, deleteWatchlist, addTaxonomy, updateTaxonomy, deleteTaxonomy, addResearchTopic, updateResearchTopic, deleteResearchTopic, listTags: (id) => repository.listTags(id) }
-  return <Context.Provider value={value}><WorkspaceNavigationProvider>{children}</WorkspaceNavigationProvider></Context.Provider>
+  return <Context.Provider value={value}><WorkspaceNavigationProvider workspace="research">{children}</WorkspaceNavigationProvider></Context.Provider>
 }
 
 function useAppData() {
@@ -206,17 +208,20 @@ function useAppData() {
   return context
 }
 
-function WorkspaceNavigationProvider({ children }: { children: ReactNode }) {
+export function WorkspaceNavigationProvider({ workspace, children }: { workspace: Workspace; children: ReactNode }) {
   const app = useAppData()
-  const home: View = { type: 'all-securities' }
+  const home: View = workspace === 'portfolio' ? { type: 'accounts', kind: 'securities' } : { type: 'all-securities' }
   const [navigation, dispatch] = useReducer(navigationReducer, { view: home, history: [] })
   const setView = useCallback((view: View) => dispatch({ type: 'navigate', view }), [])
   const goBack = useCallback(() => dispatch({ type: 'back' }), [])
 
   const isAvailable = (view: View) => {
-    if (view.type === 'topic') return app.researchTopics.some((topic) => topic.id === view.id)
-    if (view.type === 'watchlist') return app.watchlists.some((item) => item.id === view.id)
-    if (view.type === 'taxonomy') return app.taxonomies.some((item) => item.id === view.id)
+    if (view.type === 'accounts') return workspace === 'portfolio'
+    if (view.type === 'topics' || view.type === 'topic') {
+      return workspace === 'research' && (view.type === 'topics' || app.researchTopics.some((topic) => topic.id === view.id))
+    }
+    if (view.type === 'watchlist') return app.watchlists.some((item) => item.id === view.id && isVisibleInWorkspace(item.visibility, workspace))
+    if (view.type === 'taxonomy') return app.taxonomies.some((item) => item.id === view.id && isVisibleInWorkspace(item.visibility, workspace))
     if (view.type === 'security') return app.securities.some((item) => item.id === view.id)
     return true
   }
@@ -231,14 +236,14 @@ function WorkspaceNavigationProvider({ children }: { children: ReactNode }) {
   }
 
   const value: WorkspaceNavigation = {
-    view, canGoBack: history.length > 0, setView, goBack,
+    workspace, view, canGoBack: history.length > 0, setView, goBack,
     openSecurity(id, journalEntryId) {
       if (!app.securities.some((item) => item.id === id)) return
       app.rememberSecurity(id)
-      setView({ type: 'security', id, ...(journalEntryId ? { journalEntryId } : {}) })
+      setView({ type: 'security', id, ...(workspace === 'research' && journalEntryId ? { journalEntryId } : {}) })
     },
     openResearchTopic(id) {
-      if (app.researchTopics.some((item) => item.id === id)) setView({ type: 'topic', id })
+      if (workspace === 'research' && app.researchTopics.some((item) => item.id === id)) setView({ type: 'topic', id })
     },
     addSecurity: (input) => app.addSecurity(input, view.type === 'watchlist' ? view.id : undefined),
     async addResearchTopic(title) {

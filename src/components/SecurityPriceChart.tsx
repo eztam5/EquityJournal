@@ -95,12 +95,13 @@ export function SecurityPriceChart({security,journalRevision=0,onJournalEntryCli
     return()=>window.removeEventListener(PRICE_HISTORY_CHANGED_EVENT,refreshCached)
   },[app.repository,security.id,security.symbol])
   useEffect(() => {
+    if (app.workspace !== 'research') return
     let active = true
     app.repository.listJournalEntries(security.id).then((entries) => {
       if (active) setJournalEntries(entries)
     }).catch(() => { if (active) setJournalEntries([]) })
     return () => { active = false }
-  }, [app.repository, security.id, journalRevision])
+  }, [app.workspace, app.repository, security.id, journalRevision])
   const visible=useMemo(()=>pricesInRange(prices,range),[prices,range]),first=visible[0],last=visible.at(-1),change=first&&last?(last.adjustedClose/first.adjustedClose-1)*100:0,currency=last?.currency||security.currency
   return <Card className="content-panel price-chart-card" elevation={0}><header><div><h2>Price history</h2>{last&&<p><strong>{formatPrice(last.adjustedClose)} {currency}</strong><span className={change<0?'negative':'positive'}>{change>=0?'+':''}{change.toFixed(1)}%</span><small>Adjusted close · through {last.priceDate}</small></p>}</div><div className="price-chart-actions"><ButtonGroup className="price-range-buttons" aria-label="Price chart range">{PRICE_RANGES.map((item)=><Button key={item} text={item} active={range===item} small onClick={()=>setRange(item)}/>)}</ButtonGroup><Tooltip content="Refresh prices from Yahoo Finance" hoverOpenDelay={500}><Button icon="refresh" minimal aria-label="Refresh prices" loading={loading} onClick={()=>void load(true)}/></Tooltip></div></header>
     {error&&<Callout className="price-chart-message" intent="warning" icon="warning-sign">{error}</Callout>}

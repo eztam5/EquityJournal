@@ -25,17 +25,9 @@ export function showTaxonomyTagMenu(event: MouseEvent, tag: Tag | undefined, act
   })
 }
 
-export function showTaxonomySecurityMenu(event: MouseEvent, securityId: string, tagId: string, actions: {
-  open(securityId: string): void
-  openTransaction?(securityId: string): void
-  remove(securityId: string, tagId: string): void
-}) {
+export function showTaxonomySecurityMenu(event: MouseEvent, securityId: string, tagId: string, remove: (securityId: string, tagId: string) => void) {
   showContextMenu({
     ...menuPosition(event),
-    content: <Menu>
-      <MenuItem icon="chart" text="Open security" onClick={() => actions.open(securityId)}/>
-      {actions.openTransaction && <MenuItem icon="add" text="New transaction" onClick={() => actions.openTransaction?.(securityId)}/>}
-      <MenuItem icon="remove" text="Remove from this tag" onClick={() => actions.remove(securityId, tagId)}/>
-    </Menu>,
+    content: <Menu><MenuItem icon="remove" text="Remove from this tag" onClick={() => remove(securityId, tagId)}/></Menu>,
   })
 }

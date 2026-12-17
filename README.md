@@ -13,9 +13,9 @@ A local-first desktop application for investment research, company notes, watchl
 
 ## Run the desktop application
 
-The sidebar brings together securities, watchlists, research topics, portfolio accounts, and taxonomies. A security's detail page includes its chart, research, and portfolio activity. Start a transaction from that page or from a security's context menu.
+The top-level **Research** and **Portfolio** tabs switch between modules in the same application. Research contains the existing securities, watchlists, taxonomies, notes, and documents. Portfolio currently provides a separate starting workspace for future portfolio tracking.
 
-Research and Portfolio remain separate modules under `src/modules/`. The application shell owns shared navigation, theme, and settings.
+Module entry points are `src/modules/research/ResearchModule.tsx` and `src/modules/portfolio/PortfolioModule.tsx`. The application shell owns module switching, theme, and settings. Research navigation, filters, charts, and form drafts stay in place when switching modules. Inactive Research content is hidden and cannot receive focus or handle its search and Escape shortcuts.
 
 Rust was installed with `rustup` while setting up this project. A newly opened terminal automatically includes Cargo on its path.
 

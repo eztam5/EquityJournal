@@ -144,7 +144,7 @@ describe('SecuritiesView visible columns',()=>{
     expect(screen.queryByRole('button',{name:'Delete Apple Inc.'})).not.toBeInTheDocument()
     fireEvent.click(actions)
     let menu=await screen.findByRole('menu')
-    expect(within(menu).getByRole('menuitem',{name:'Open security'})).toBeInTheDocument()
+    expect(within(menu).getAllByRole('menuitem')).toHaveLength(2)
     fireEvent.click(within(menu).getByRole('menuitem',{name:'Edit security'}))
     const editDialog=screen.getByRole('dialog',{name:'Edit security'})
     expect(within(editDialog).getByLabelText('Symbol')).toHaveValue('AAPL')
@@ -191,7 +191,7 @@ describe('SecuritiesView visible columns',()=>{
 
     fireEvent.click(await screen.findByRole('button',{name:'Actions for Apple Inc.'}))
     const menu=await screen.findByRole('menu')
-    expect(within(menu).getByRole('menuitem',{name:'Open security'})).toBeInTheDocument()
+    expect(within(menu).getAllByRole('menuitem')).toHaveLength(3)
     expect(within(menu).getByRole('menuitem',{name:'Edit'})).toBeInTheDocument()
     expect(within(menu).getByRole('menuitem',{name:'Delete security'})).toBeInTheDocument()
     fireEvent.click(within(menu).getByRole('menuitem',{name:'Remove from watchlist'}))

@@ -20,10 +20,7 @@ export function isPortfolioSecurityInUse(securityId: string): boolean {
 
 export const browserPortfolioStorage = {
   async listAccounts() { return readPortfolio().accounts },
-  async listTransactions(securityId?: string) {
-    const { transactions } = readPortfolio()
-    return securityId === undefined ? transactions : transactions.filter((transaction) => transaction.securityId === securityId)
-  },
+  async listTransactions() { return readPortfolio().transactions },
   async insertAccount(account: PortfolioAccount) {
     const data = readPortfolio()
     data.accounts.push(account)

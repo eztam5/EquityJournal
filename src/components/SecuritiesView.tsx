@@ -3,7 +3,6 @@ import { Button, HTMLTable, Icon, InputGroup, Menu, MenuItem, PopoverNext, showC
 import { useApp } from '../app/AppContext'
 import { resolveSecurityLink } from '../data/repository'
 import type { Security, SecurityPrice } from '../domain/types'
-import { usePortfolioSecurity } from '../modules/portfolio/PortfolioSecurityContext'
 import { openExternalUrl } from '../utils/externalLinks'
 import { copyHtmlTableToClipboard, copyTextToClipboard, csvFileName, exportTableAsCsv, exportTableAsHtml, saveCsvExport, type ExportTable } from '../utils/tableExport'
 import { announceClassificationDragHover, classificationDropTargetAt, announceWatchlistDragHover, isAdditiveSelectionModifier, watchlistDropTargetAt } from '../utils/watchlistSecurityDrag'
@@ -138,7 +137,6 @@ function ColumnChooserRow({column,index,count,visible,lastVisible,onToggle,onMov
 export function SecuritiesView({ watchlistId }: { watchlistId?: string }) {
   const page=useRef<HTMLElement>(null)
   const app=useApp()
-  const portfolio = usePortfolioSecurity()
   const[rows,setRows]=useState<Security[]>([])
   const[priceHistories,setPriceHistories]=useState<Record<string,SecurityPrice[]>>({})
   const[todayChanges,setTodayChanges]=useState<Record<string,number>>({})
@@ -230,13 +228,7 @@ export function SecuritiesView({ watchlistId }: { watchlistId?: string }) {
     await app.repository.setWatchlistSecurity(watchlistId, security.id, false)
     await app.refresh()
   }
-  const securityMenu=(security:Security)=><Menu>
-    <MenuItem icon="chart" text="Open security" onClick={()=>app.openSecurity(security.id)}/>
-    {portfolio&&<MenuItem icon="add" text="New transaction" onClick={()=>portfolio.openTransaction(security.id)}/>}
-    <MenuItem icon="edit" text={watchlistId?'Edit':'Edit security'} onClick={()=>setEditing(security)}/>
-    {watchlistId&&<MenuItem icon="remove" text="Remove from watchlist" onClick={()=>void removeFromWatchlist(security)}/>}
-    <MenuItem icon="trash" intent="danger" text="Delete security" onClick={()=>setDeleting(security)}/>
-  </Menu>
+  const securityMenu=(security:Security)=><Menu><MenuItem icon="edit" text={watchlistId?'Edit':'Edit security'} onClick={()=>setEditing(security)}/>{watchlistId&&<MenuItem icon="remove" text="Remove from watchlist" onClick={()=>void removeFromWatchlist(security)}/>}<MenuItem icon="trash" intent="danger" text="Delete security" onClick={()=>setDeleting(security)}/></Menu>
   const openMenu=(event:MouseEvent,security:Security)=>{event.preventDefault();showContextMenu({targetOffset:{left:event.clientX,top:event.clientY},isDarkTheme:document.documentElement.classList.contains('bp6-dark'),content:securityMenu(security)})}
   const selectSecurity=(event:MouseEvent<HTMLTableRowElement>,security:Security)=>{if((event.target as Element).closest('button,a,input')||suppressSelectionClick.current){suppressSelectionClick.current=false;return}event.currentTarget.focus({preventScroll:true});const additive=isAdditiveSelectionModifier(event);setChartSelection({watchlistId});const anchorIndex=selectionAnchorId.current?sortedRows.findIndex((row)=>row.id===selectionAnchorId.current):-1;const targetIndex=sortedRows.findIndex((row)=>row.id===security.id);if(event.shiftKey&&anchorIndex>=0&&targetIndex>=0){const [start,end]=anchorIndex<targetIndex?[anchorIndex,targetIndex]:[targetIndex,anchorIndex];const rangeIds=sortedRows.slice(start,end+1).map((row)=>row.id);setSelectedSecurityIds((current)=>additive?new Set([...current,...rangeIds]):new Set(rangeIds));return}selectionAnchorId.current=security.id;setSelectedSecurityIds((current)=>{if(!additive)return new Set([security.id]);const next=new Set(current);if(next.has(security.id))next.delete(security.id);else next.add(security.id);return next})}
   const navigateSecurity=(event:ReactKeyboardEvent<HTMLTableRowElement>,security:Security)=>{
