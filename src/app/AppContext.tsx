@@ -63,12 +63,7 @@ const THEME_KEY = 'equity-journal.theme'
 const RECENT_KEY = 'equity-journal.recent-securities'
 type NavigationState={view:View;history:View[]}
 type NavigationAction={type:'navigate';view:View}|{type:'back'}|{type:'restore';state:NavigationState}
-function sameView(left: View, right: View) {
-  if (left.type !== right.type) return false
-  if (left.type === 'accounts' && right.type === 'accounts') return left.kind === right.kind
-  if (left.type === 'security' && right.type === 'security') return left.id === right.id && left.journalEntryId === right.journalEntryId
-  return !('id' in left) || !('id' in right) || left.id === right.id
-}
+const sameView=(left:View,right:View)=>left.type===right.type&&(!('id'in left)||!('id'in right)||left.id===right.id)&&(left.type!=='security'||right.type!=='security'||left.journalEntryId===right.journalEntryId)
 function navigationReducer(state:NavigationState,action:NavigationAction):NavigationState {
   if(action.type==='restore')return action.state
   if(action.type==='back'){const previous=state.history.at(-1);return previous?{view:previous,history:state.history.slice(0,-1)}:state}
@@ -210,7 +205,7 @@ function useAppData() {
 
 export function WorkspaceNavigationProvider({ workspace, children }: { workspace: Workspace; children: ReactNode }) {
   const app = useAppData()
-  const home: View = workspace === 'portfolio' ? { type: 'accounts', kind: 'securities' } : { type: 'all-securities' }
+  const home: View = { type: workspace === 'portfolio' ? 'accounts' : 'all-securities' }
   const [navigation, dispatch] = useReducer(navigationReducer, { view: home, history: [] })
   const setView = useCallback((view: View) => dispatch({ type: 'navigate', view }), [])
   const goBack = useCallback(() => dispatch({ type: 'back' }), [])

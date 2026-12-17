@@ -1,6 +1,5 @@
 import type { ChecklistQuestion, ChecklistAnswer, SecurityChecklistAnswer } from '../domain/types'
 import { isVisibleInWorkspace, normalizeWorkspaceVisibility, type Workspace, type WorkspaceVisibility } from '../domain/workspaceVisibility'
-import { isPortfolioSecurityInUse } from '../modules/portfolio/browserPortfolioStorage'
 import type { EditorImage, EditorImageContentType, ResearchTopic, ResearchTopicDocument, ResearchTopicJournalEntry, ResearchTopicNote, Security, SecurityDocument, SecurityJournalEntry, SecurityLinkTemplate, SecurityNote, SecurityPrice, SecurityResearchTopic, Tag, Taxonomy, Watchlist } from '../domain/types'
 import { cleanJournalDate, cleanOptionalDate, cleanRequired, cleanSecurityLinkTemplate, extractEditorImageIds, type EditorImageInput, type EditorImageReferenceScope, type EquityRepository, type JournalEntryInput, type ResearchTopicDocumentInput, type SecurityDocumentInput, type SecurityInput, type TopicJournalEntryInput, uuid } from './repository'
 
@@ -102,7 +101,6 @@ export class LocalRepository implements EquityRepository {
     this.persist()
   }
   async deleteSecurity(id: string) {
-    if (isPortfolioSecurityInUse(id)) throw new Error('This security is used in a portfolio transaction and cannot be deleted.')
     this.data.checklistAnswers = this.data.checklistAnswers.filter((x) => x.securityId !== id)
     this.data.securities = this.data.securities.filter((x) => x.id !== id)
     this.data.securityTags = this.data.securityTags.filter((x) => x.securityId !== id)
